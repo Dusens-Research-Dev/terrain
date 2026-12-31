@@ -10,7 +10,15 @@ function depuisLien(t){
   for(let i=CODES.length-1;i>=0;i--){const s=NOMS[Number(n%4n)];n/=4n;if(s&&!etat.p[CODES[i]]){etat.p[CODES[i]]={s,t:0};pris++}}
   return pris
 }
-const adresse=()=>`${location.href.split('#')[0]}#${A.id}-${A.cle}-${jour}-${resume()}`
+// Heure de départ (5 signes) puis minute de passage de chaque panneau de la sortie (2 signes) : le bilan porte ainsi les temps réels.
+const ordre=()=>D.j[jour].p.map(y=>y.k).sort()
+const horaires=()=>{const d=etat.debut[jour];return d?'-'+Math.floor(d/6e4).toString(36)+ordre().map(k=>{const t=etat.p[k]?.t;return(t?Math.max(0,Math.min(1294,Math.round((t-d)/6e4))):1295).toString(36).padStart(2,'0')}).join(''):''}
+function horairesDuLien(j,t){
+  if(!(j in D.j)||etat.debut[j]||!t||t.length!==5+2*D.j[j].p.length)return
+  const d=parseInt(t.slice(0,5),36)*6e4;if(d>Date.now())return;etat.debut[j]=d
+  D.j[j].p.map(y=>y.k).sort().forEach((k,i)=>{const m=parseInt(t.substr(5+2*i,2),36);if(m<1295&&etat.p[k]&&!etat.p[k].t)etat.p[k].t=d+m*6e4})
+}
+const adresse=()=>`${location.href.split('#')[0]}#${A.id}-${A.cle}-${jour}-${resume()}${horaires()}`
 const ranger=o=>new Promise((ok,non)=>{const q=indexedDB.open('terrain',1);q.onupgradeneeded=()=>q.result.createObjectStore('etat');q.onerror=()=>non(q.error);q.onsuccess=()=>{base=q.result;ok(o())}})
 const enBase=f=>new Promise((ok,non)=>{const t=base.transaction('etat','readwrite'),q=f(t.objectStore('etat'));t.oncomplete=()=>ok(q.result);t.onerror=()=>non(t.error)})
 function garder(){
@@ -25,10 +33,33 @@ addEventListener('storage',x=>x.key===cle()&&reprendre());addEventListener('page
 document.addEventListener('visibilitychange',()=>{if(etat&&P)document.hidden?garder():reprendre()})
 const e=k=>etat.p[k]?.s
 const reste=j=>D.j[j].p.filter(y=>!e(y.k)).length
-const lien=(la,lo)=>`https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${la},${lo}`
+const lien=(la,lo,avant=[])=>`https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${la},${lo}${avant.length?`&waypoints=${avant.map(y=>`${y.la},${y.lo}`).join('%7C')}`:''}`
+// Sur iPhone, Google Maps accepte neuf arrêts en plus de la position de départ : les neuf prochains non faits, recalculés à chaque appui. Deux panneaux à moins de 30 m font un seul arrêt.
+function trajet(){
+  const l=[],k=[];for(let i=vu;i<P.length;i++){const y=P[i];if(i>vu&&e(y.k))continue
+    if(l.length&&k.at(-1)===P[i-1].k&&y.d<30&&!y.cote){k.push(y.k);continue}
+    if(l.length===9)break;l.push(y);k.push(y.k)}
+  return{k,fin:P.findIndex(y=>y.k===k.at(-1))+1,url:lien(l.at(-1).la,l.at(-1).lo,l.slice(0,-1))}
+}
+const PAUSE=45
+function partir(){if(!etat.debut[jour]&&reste(jour))etat.debut[jour]=Date.now()}
+// Temps réel depuis le départ. Un arrêt de plus de 45 min compte comme une pause : seul le temps prévu du panneau est retenu.
+function temps(){
+  const d=etat.debut[jour];if(!d)return null
+  let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>etat.p[x.k].t-etat.p[y.k].t)){const t=etat.p[y.k].t,m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?y.t+y.a:m;prevu+=y.t+y.a;a=Math.max(a,t)}
+  const r=P.filter(y=>!e(y.k)).reduce((s,y)=>s+y.t+y.a,0),m=(Date.now()-a)/6e4,pause=r>0&&m>PAUSE,cours=r&&!pause?m:0
+  // La suite est prévue à l'allure réelle de l'agent, corrigée peu à peu pour ne pas sauter au premier panneau.
+  const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));return{d,a,reel:reel+cours,prevu,pause,fin:Date.now()+Math.max(r?1:0,r*allure-cours)*6e4}
+}
+function montre(){
+  const t=temps(),[g,d]=$('#temps').children,m=x=>duree(Math.round(x))
+  g.textContent=!t?`Prévu : ${m(D.j[jour].min)}, retour compris`:!reste(jour)?`Durée : ${m(t.reel)}`:t.pause?'En pause':`Départ à ${heure(t.d)}, depuis ${m(t.reel)}`
+  d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t&&!t.pause?`Fin vers ${heure(t.fin)}`:''
+}
+setInterval(()=>P&&montre(),20000)
 const MOT={fait:'Relevé fait',vide:'Vide',introuvable:'Introuvable'}
 const abribus=y=>y.s==='Abribus'
-const groupes=()=>{const g=[];P.forEach((y,i)=>{const n=y.c+(y.z&&` (zone ${y.z})`);if(g.at(-1)?.n!==n)g.push({n,l:[]});g.at(-1).l.push(i)});return g}
+const groupes=()=>{const g=[];P.forEach((y,i)=>{const n=y.c+(y.z&&` (partie ${y.z})`);if(g.at(-1)?.n!==n)g.push({n,l:[]});g.at(-1).l.push(i)});return g}
 
 function photos(y){
   if(abribus(y))return[y.un?'<b>Nombre d’abribus : 1.</b> Chaque abribus de cet arrêt a son propre code.':'<b>Un seul relevé pour tout l’arrêt</b>, même s’il y a plusieurs abribus. Indique leur nombre.','Une vue d’ensemble, puis une photo par affiche, 5 au maximum par abribus.']
@@ -43,7 +74,7 @@ function avis(y){
   return t
 }
 function fiche(){
-  const y=P[vu],s=e(y.k),et=etat.etape?.[0]===y.k?etat.etape[1]:0,f=$('#fiche')
+  const y=P[vu],s=e(y.k),et=etat.etape?.[0]===y.k?etat.etape[1]:etat.trajet?.includes(y.k)?1:0,f=$('#fiche')
   if(!reste(jour)&&!etat.revoir)return bilan()
   f.innerHTML=`<div class="tete"><span class="borne">${vu+1}</span><div><h1>${esc(y.c)}</h1><p>${esc(y.s)}${y.b?`, près de ${esc(y.b[0])}`:y.r?`, ${esc(y.r)}`:''}</p></div>
     <div class="pas"><button data-v="-1" aria-label="Panneau précédent" ${vu?'':'disabled'}><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><button data-v="1" aria-label="Panneau suivant" ${vu<P.length-1?'':'disabled'}><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
@@ -56,26 +87,27 @@ function fiche(){
     ${y.s==='Panneau'?'':`<dt>Type de support</dt><dd><b>${esc(y.s)}</b></dd>`}
     <dt>Photos</dt><dd>${photos(y).map(t=>`<span>${t}</span>`).join('')}</dd>
     <dt>GPS</dt><dd>Prends la position debout devant le panneau.</dd>
-    <dt>Observations libres</dt><dd><span>Colle ce code. C’est la dernière question.</span><button class="plaque" id="plaque">${y.k}</button></dd></dl>`
+    <dt>Observations libres</dt><dd><span>Colle ce code dans le texte. C’est la dernière question. S’il y a un enregistrement vocal, colle quand même le code.</span><button class="plaque" id="plaque">${y.k}</button></dd></dl>`
   $('#gestes').hidden=false
-  $('#gestes').innerHTML=`<div class="trois">${['Y aller','Copier le code','Relevé fait'].map((t,i)=>`<button data-g="${i}" class="${!s&&i===et?'plein':''}">${t}</button>`).join('')}</div>
+  const tr=trajet(),plein=i=>!s&&i===et?'plein':''
+  $('#gestes').innerHTML=`<div class="trois"><a class="bouton ${plein(0)}" data-g="0" target="_blank" rel="noopener" href="${tr.url}"><span>Y aller<small>${tr.fin>vu+1?`n° ${vu+1} à ${tr.fin}`:`n° ${vu+1}`}</small></span></a>${['Copier le code','Relevé fait'].map((t,i)=>`<button data-g="${i+1}" class="${plein(i+1)}">${t}</button>`).join('')}</div>
     <div class="deux"><button data-m="vide">Vide, je continue</button><button data-m="introuvable">Introuvable</button></div>`
   f.scrollTop=0;distance()
 }
 function texteBilan(){
-  const l=s=>P.filter(y=>e(y.k)===s),c=x=>x.length?` (${x.map(y=>y.k).join(', ')})`:'',r=P.filter(y=>!e(y.k))
-  return`Bilan de la sortie ${jour}, ${A.nom}\nRelevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
+  const h=temps(),l=s=>P.filter(y=>e(y.k)===s),c=x=>x.length?` (${x.map(y=>y.k).join(', ')})`:'',r=P.filter(y=>!e(y.k))
+  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}\nTemps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
 }
 function bilan(){
-  const suite=Object.keys(D.j).find(j=>reste(j)),n=s=>P.filter(y=>e(y.k)===s).length
+  const h=temps(),suite=Object.keys(D.j).find(j=>reste(j)),n=(s,mot)=>{const c=P.filter(y=>e(y.k)===s).length;return`${c} ${c<2?mot:mot.replace(/(\S+)/g,'$1s')}`}
   $('#gestes').hidden=true
-  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait')} relevés faits, ${n('vide')} vides, ${n('introuvable')} introuvables.</p>
+  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}.${h?` Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}, soit ${duree(Math.round(h.reel))} pour ${duree(Math.round(h.prevu))} prévues.`:''}</p>
     <a class="plein bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>
     <button class="bloc" id="copieBilan">Copier le bilan</button><button class="bloc" id="revoir">Revoir les panneaux</button>${suite?`<button class="bloc" data-j="${suite}">Passer à la sortie ${suite}</button>`:''}`
 }
 function haut(){
   const n=P.length-reste(jour);$('#titre').textContent=`Sortie ${jour}`+(+jour===1?`, ${D.date1}`:'');$('#compte').textContent=`${n} sur ${P.length}`
-  $('#avance').setAttribute('aria-label',`${n} panneaux passés sur ${P.length}`)
+  montre();$('#avance').setAttribute('aria-label',`${n} panneaux passés sur ${P.length}`)
   $('#avance').innerHTML=groupes().map(g=>`<span style="flex:${g.l.length}">${g.l.map(i=>`<i class="${i===vu?'ici':e(P[i].k)?'ok':''}"></i>`).join('')}</span>`).join('')
 }
 function dessin(cadre){
@@ -92,13 +124,13 @@ function aller(i){vu=Math.max(0,Math.min(P.length-1,i));haut();fiche();dessin()}
 function sortie(j){jour=String(j);P=D.j[jour].p;etat.jour=jour;etat.revoir=false;garder();const i=P.findIndex(y=>!e(y.k));fermer();aller(i<0?0:i)}
 const partager=()=>window.open(`https://wa.me/?text=${encodeURIComponent(texteBilan())}`,'_blank','noopener')
 function marquer(s){
-  const y=P[vu],avant=etat.p[y.k],de=vu;etat.p[y.k]={s,t:Date.now()};etat.etape=null;garder()
+  const y=P[vu],avant=etat.p[y.k],de=vu;partir();etat.p[y.k]={s,t:Date.now()};etat.etape=null;garder()
   let i=P.findIndex((x,n)=>n>vu&&!e(x.k));if(i<0)i=P.findIndex(x=>!e(x.k))
   aller(i<0?vu:i)
   dire(`N° ${de+1} : ${MOT[s].toLowerCase()}`,()=>{if(avant)etat.p[y.k]=avant;else delete etat.p[y.k];garder();aller(de)})
 }
-const etape=n=>{etat.etape=[P[vu].k,n];garder();fiche()}
-async function code(){const k=P[vu].k;dire(await copier(k)?`${k} est copié`:`Copie impossible, note le code ${k}`);if((etat.etape?.[0]===k?etat.etape[1]:0)<2)etape(2)}
+const etape=n=>{etat.etape=[P[vu].k,n];garder();montre();setTimeout(fiche,50)}
+async function code(){const k=P[vu].k;partir();dire(await copier(k)?`${k} est copié`:`Copie impossible, note le code ${k}`);if((etat.etape?.[0]===k?etat.etape[1]:0)<2)etape(2)}
 function liste(){
   const l=$('#liste');l.hidden=false;$('#menu').setAttribute('aria-expanded','true')
   l.innerHTML=`<div class="barre"><h1>${esc(A.nom)}</h1><button id="fermer">Fermer</button></div>
@@ -118,9 +150,9 @@ function moi(){
     x=>{navigator.geolocation.clearWatch(suivi);suivi=null;dire(x.code===1?'Autorise la position pour cette page':'Position introuvable pour le moment')},{enableHighAccuracy:true,maximumAge:5000})
 }
 document.addEventListener('click',v=>{
-  const b=v.target.closest('button');if(!b)return;const d=b.dataset
+  const b=v.target.closest('button,[data-g]');if(!b)return;const d=b.dataset
   if(d.v)aller(vu+ +d.v);else if(d.i){etat.revoir=true;fermer();aller(+d.i)}else if(d.j)sortie(d.j);else if(d.m)marquer(d.m)
-  else if(d.g==='0'){window.open(lien(P[vu].la,P[vu].lo),'_blank','noopener');if(!(etat.etape?.[0]===P[vu].k&&etat.etape[1]))etape(1)}
+  else if(d.g==='0'){partir();etat.trajet=trajet().k;etape(etat.etape?.[0]===P[vu].k&&etat.etape[1]||1)}
   else if(d.g==='1'||b.id==='plaque')code();else if(d.g==='2')marquer('fait')
   else if(b.id==='menu')$('#liste').hidden?liste():fermer();else if(b.id==='fermer')fermer()
   else if(b.id==='tout')carte.fitBounds(P.map(p=>[p.la,p.lo]),{padding:[24,24]});else if(b.id==='moi')moi();else if(b.id==='bilan')partager()
@@ -131,8 +163,10 @@ async function lancer(){
   const x=await ouvrir('terrain-lien');D=x.D;A={id:x.id,nom:D.nom,cle:x.cle};document.title=`Itinéraire, ${D.nom}`
   CODES=Object.values(D.j).flatMap(d=>d.p.map(y=>y.k)).sort();SOMME=(CODES.join().split('').reduce((h,c)=>(h*31+c.charCodeAt(0))%46656,7)+46656).toString(36)
   const copies=[lire(cle(),null),await ranger(()=>enBase(b=>b.get(cle()))).catch(()=>null)].filter(c=>c?.p).sort((a,b)=>(b.maj||0)-(a.maj||0))
-  etat=copies[0]||{p:{}};const pris=depuisLien(x.suite);navigator.storage?.persist?.().catch(()=>{})
-  if(/; wv\)|FBAN|FBAV|Instagram|Messenger/.test(navigator.userAgent)){$('#chrome').hidden=false;$('#chrome a').href=`intent://${location.host}${location.pathname}#${x.id}-${x.cle}-${x.jour||''}#Intent;scheme=https;package=com.android.chrome;end`}
+  etat=copies[0]||{p:{}};etat.debut??={};const pris=depuisLien(x.suite);if(x.suite?.startsWith(SOMME))horairesDuLien(x.jour,x.temps);navigator.storage?.persist?.().catch(()=>{})
+  const ios=/iPhone|iPad/.test(navigator.userAgent)
+  if(ios&&!/Safari\//.test(navigator.userAgent)){$('#chrome').hidden=false;$('#chrome a span').textContent='Safari'}
+  else if(!ios&&/; wv\)|FBAN|FBAV|Instagram|Messenger/.test(navigator.userAgent)){$('#chrome').hidden=false;$('#chrome a').href=`intent://${location.host}${location.pathname}#${x.id}-${x.cle}-${x.jour||''}#Intent;scheme=https;package=com.android.chrome;end`}
   carte=L.map('carte',{zoomControl:false,zoomSnap:.5});tuiles(carte);couche=L.layerGroup().addTo(carte)
   sortie(x.jour in D.j?x.jour:reste(etat.jour in D.j?etat.jour:1)?etat.jour in D.j?etat.jour:1:Object.keys(D.j).find(j=>reste(j))??6)
   if(pris)dire(`Avancement retrouvé : ${pris} ${pris>1?'panneaux':'panneau'}`)

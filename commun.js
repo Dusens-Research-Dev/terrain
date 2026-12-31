@@ -1,21 +1,22 @@
 // Les données sont chiffrées : la clé n'existe que dans le lien envoyé, après le « # ».
 const $=s=>document.querySelector(s)
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-const duree=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`
+const duree=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`
+const heure=t=>{const d=new Date(t);return`${d.getHours()} h ${String(d.getMinutes()).padStart(2,'0')}`}
 const metres=m=>m<1000?`${Math.round(m/10)*10||10} m`:`${(m/1000).toFixed(1).replace('.',',')} km`
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 const tuiles=c=>{L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(c);c.attributionControl.setPrefix('')}
 async function ouvrir(garde){
   // Certaines messageries ajoutent du texte après le lien : on ne lit que la partie connue.
-  const m=x=>x.match(/^#?(\d)-([A-Za-z0-9]{20})(?![A-Za-z0-9])(?:-(\d))?(?:-([0-9a-z]+))?/),[,id,cle,jour,suite]=m(location.hash)||(location.hash.length>1?null:m(lire(garde,'')))||[]
+  const m=x=>x.match(/^#?(\d)-([A-Za-z0-9]{20})(?![A-Za-z0-9])(?:-(\d))?(?:-([0-9a-z]+))?(?:-([0-9a-z]+))?/),[,id,cle,jour,suite,temps]=m(location.hash)||(location.hash.length>1?null:m(lire(garde,'')))||[]
   if(!id)throw Error('lien')
   const r=await fetch(`d/${id}.bin`);if(!r.ok)throw Error('reseau')
   const b=new Uint8Array(await r.arrayBuffer()),k=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(cle))
   let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))}catch{throw Error('lien')}
   ecrire(garde,`${id}-${cle}`)
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-3')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
-  return{D:JSON.parse(new TextDecoder().decode(t)),id,cle,suite,jour:+jour||0}
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-4')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
+  return{D:JSON.parse(new TextDecoder().decode(t)),id,cle,suite,temps,jour:+jour||0}
 }
 const refus=e=>{document.body.innerHTML=`<main class="refus"><h1>${e.message==='lien'?'Lien incomplet':'Pas de réseau'}</h1><p>${e.message==='lien'?'Ouvre le lien complet reçu sur WhatsApp, sans le recopier à la main.':'La page n’a pas pu se charger. Vérifie ta connexion, puis recharge.'}</p><button class="plein" onclick="location.reload()">Recharger</button></main>`}
 async function copier(t){
