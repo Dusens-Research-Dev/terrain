@@ -65,15 +65,16 @@ const abribus=y=>y.s==='Abribus'
 const groupes=()=>{const g=[];P.forEach((y,i)=>{const n=y.c+(y.z&&` (partie ${y.z})`);if(g.at(-1)?.n!==n)g.push({n,l:[]});g.at(-1).l.push(i)});return g}
 
 function photos(y){
-  if(abribus(y))return[y.un?'<b>Nombre d’abribus : 1.</b> Chaque abribus de cet arrêt a son propre code.':'<b>Un seul relevé pour tout l’arrêt</b>, même s’il y a plusieurs abribus. Indique leur nombre.','Une vue d’ensemble, puis une photo par affiche, 5 au maximum par abribus.']
+  if(abribus(y))return['<b>Un seul relevé et un seul code pour tout l’arrêt</b>, même s’il y a plusieurs abribus côte à côte. Indique leur nombre.','Une vue d’ensemble, puis une photo par affiche, 5 au maximum par abribus.']
   if(y.s.startsWith('Façade'))return['Une vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m si la façade est grande.','Puis une photo par affiche.']
-  return[`Une vue d’ensemble : recule de 30 à 50 m${y.s==='Unipôle'?', jusqu’à 80 m pour un unipôle':''}.`,'Une photo nette de l’affiche.','S’il y a un affichage sur la face arrière, réponds « Oui » et refais les mêmes photos de ce côté.']
+  return[`Une vue d’ensemble : recule de 30 à 50 m${y.s==='Unipôle'?', jusqu’à 80 m pour un unipôle':''}.`,'Une photo nette de l’affiche.','S’il y a un affichage sur la face arrière, réponds « Oui » et refais les mêmes photos de ce côté.']
 }
 function avis(y){
   const t=[]
+  if(y.x)t.push(`Cet arrêt a plusieurs abribus${y.l>=40?`, sur ${metres(y.l)} environ`:''}. Fais-les tous à pied avant de repartir, et touche « Vide » seulement s’ils sont tous vides.`)
   if(y.cote)t.push('Il est de l’autre côté de la voie. Fais le tour à moto, ne traverse pas à pied.')
   if(y.imp)t.push('La position est approximative. Cherche autour du point avant de conclure.')
-  if(y.dbl)t.push(y.dbl[1]?`C’est peut-être le même panneau que ${y.dbl[0]}, le n° ${y.dbl[1]} de cette sortie. S’il n’y en a qu’un sur place, un seul relevé suffit : touche « Introuvable » pour celui-ci.`:`C’est peut-être le même panneau que ${y.dbl[0]}, prévu dans une autre sortie. Fais ton relevé normalement.`)
+  if(y.dbl)t.push(y.dbl[1]?`C’est peut-être le même panneau que ${y.dbl[0]}, le n° ${y.dbl[1]} de cette sortie. S’il n’y en a qu’un sur place, un seul relevé suffit : touche « Introuvable » pour celui-ci.`:`C’est peut-être le même panneau que ${y.dbl[0]}, prévu dans une autre sortie. Fais ton relevé normalement.`)
   return t
 }
 // Un panneau trouvé en route : code provisoire (agent, jour, heure), le code définitif est donné au bureau. L'itinéraire ne bouge pas.
@@ -91,7 +92,7 @@ function finNeuf(fait){
 function ficheNeuf(){
   const y=etat.copie===etat.nouveau
   $('#fiche').innerHTML=`<div class="tete"><span class="borne">+</span><div><h1>Nouveau panneau</h1><p>Trouvé sur ton chemin</p></div></div>
-    <p class="avis">Regarde d’abord la carte : s’il est déjà dans ta sortie, touche « Annuler ».</p>
+    <p class="avis">Regarde d’abord la carte : s’il est déjà dans ta sortie, touche « Annuler ».</p>
     <h2>Dans SensQuest</h2>
     <dl><dt>Commune</dt><dd>Celle où tu es.</dd><dt>Type de support</dt><dd>Celui que tu vois.</dd>
     <dt>Photos</dt><dd><span>Une vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour un unipôle ou une grande façade.</span><span>Une photo nette de l’affiche.</span><span>S’il est vide, fais quand même le relevé : on ne le connaît pas encore.</span></dd>
