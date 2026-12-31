@@ -11,8 +11,9 @@ function depuisLien(t){
   return pris
 }
 // Heure de départ (5 signes) puis minute de passage de chaque panneau de la sortie (2 signes) : le bilan porte ainsi les temps réels.
+const minute=t=>Math.floor(t/6e4)*6e4
 const ordre=()=>D.j[jour].p.map(y=>y.k).sort()
-const horaires=()=>{const d=etat.debut[jour];return d?'-'+Math.floor(d/6e4).toString(36)+ordre().map(k=>{const t=etat.p[k]?.t;return(t?Math.max(0,Math.min(1294,Math.round((t-d)/6e4))):1295).toString(36).padStart(2,'0')}).join(''):''}
+const horaires=()=>{const d=etat.debut[jour];return d?'-'+Math.floor(d/6e4).toString(36)+ordre().map(k=>{const t=etat.p[k]?.t;return(t?Math.max(0,Math.min(1294,(minute(t)-d)/6e4)):1295).toString(36).padStart(2,'0')}).join(''):''}
 function horairesDuLien(j,t){
   if(!(j in D.j)||etat.debut[j]||!t||t.length!==5+2*D.j[j].p.length)return
   const d=parseInt(t.slice(0,5),36)*6e4;if(d>Date.now())return;etat.debut[j]=d
@@ -42,11 +43,11 @@ function trajet(){
   return{k,fin:P.findIndex(y=>y.k===k.at(-1))+1,url:lien(l.at(-1).la,l.at(-1).lo,l.slice(0,-1))}
 }
 const PAUSE=45
-function partir(){if(!etat.debut[jour]&&reste(jour))etat.debut[jour]=Date.now()}
+function partir(){if(!etat.debut[jour]&&reste(jour))etat.debut[jour]=minute(Date.now())}
 // Temps réel depuis le départ. Un arrêt de plus de 45 min compte comme une pause : seul le temps prévu du panneau est retenu.
 function temps(){
   const d=etat.debut[jour];if(!d)return null
-  let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>etat.p[x.k].t-etat.p[y.k].t)){const t=etat.p[y.k].t,m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?y.t+y.a:m;prevu+=y.t+y.a;a=Math.max(a,t)}
+  let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>minute(etat.p[x.k].t)-minute(etat.p[y.k].t))){const t=minute(etat.p[y.k].t),m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?y.t+y.a:m;prevu+=y.t+y.a;a=Math.max(a,t)}
   const r=P.filter(y=>!e(y.k)).reduce((s,y)=>s+y.t+y.a,0),m=(Date.now()-a)/6e4,pause=r>0&&m>PAUSE,cours=r&&!pause?m:0
   // La suite est prévue à l'allure réelle de l'agent, corrigée peu à peu pour ne pas sauter au premier panneau.
   const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));return{d,a,reel:reel+cours,prevu,pause,fin:Date.now()+Math.max(r?1:0,r*allure-cours)*6e4}

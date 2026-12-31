@@ -15,7 +15,7 @@ async function ouvrir(garde){
   const b=new Uint8Array(await r.arrayBuffer()),k=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(cle))
   let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))}catch{throw Error('lien')}
   ecrire(garde,`${id}-${cle}`)
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-4')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-5')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
   return{D:JSON.parse(new TextDecoder().decode(t)),id,cle,suite,temps,jour:+jour||0}
 }
 const refus=e=>{document.body.innerHTML=`<main class="refus"><h1>${e.message==='lien'?'Lien incomplet':'Pas de réseau'}</h1><p>${e.message==='lien'?'Ouvre le lien complet reçu sur WhatsApp, sans le recopier à la main.':'La page n’a pas pu se charger. Vérifie ta connexion, puis recharge.'}</p><button class="plein" onclick="location.reload()">Recharger</button></main>`}
