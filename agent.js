@@ -74,7 +74,33 @@ function avis(y){
   if(y.dbl)t.push(y.dbl[1]?`C’est peut-être le même panneau que ${y.dbl[0]}, le n° ${y.dbl[1]} de cette sortie. S’il n’y en a qu’un sur place, un seul relevé suffit : touche « Introuvable » pour celui-ci.`:`C’est peut-être le même panneau que ${y.dbl[0]}, prévu dans une autre sortie. Fais ton relevé normalement.`)
   return t
 }
+// Un panneau trouvé en route : code provisoire (agent, jour, heure), le code définitif est donné au bureau. L'itinéraire ne bouge pas.
+const deux=n=>String(n).padStart(2,'0')
+const neufs=()=>(etat.n||[]).filter(x=>x.j===jour)
+function nouveau(){
+  if(!etat.nouveau){const d=new Date();etat.nouveau=`NOUVEAU-${A.nom[0]}-${deux(d.getDate())}${deux(d.getMonth()+1)}-${deux(d.getHours())}${deux(d.getMinutes())}`}
+  copierNeuf()
+}
+const copierNeuf=()=>copier(etat.nouveau).then(ok=>{etat.copie=ok?etat.nouveau:null;garder();fiche();dire(ok?'Code du nouveau panneau copié':`Copie impossible, note le code ${etat.nouveau}`)})
+function finNeuf(fait){
+  const k=etat.nouveau;if(fait)(etat.n??=[]).push({k,j:jour,t:Date.now()});delete etat.nouveau;garder();aller(vu)
+  const mot=fait?'Nouveau panneau : relevé fait':'Nouveau panneau annulé';dire(mot);if(!e(P[vu].k))preparer().then(ok=>ok&&dire(`${mot}. Code du n° ${vu+1} copié`))
+}
+function ficheNeuf(){
+  const y=etat.copie===etat.nouveau
+  $('#fiche').innerHTML=`<div class="tete"><span class="borne">+</span><div><h1>Nouveau panneau</h1><p>Trouvé sur ton chemin</p></div></div>
+    <p class="avis">Regarde d’abord la carte : s’il est déjà dans ta sortie, touche « Annuler ».</p>
+    <h2>Dans SensQuest</h2>
+    <dl><dt>Commune</dt><dd>Celle où tu es.</dd><dt>Type de support</dt><dd>Celui que tu vois.</dd>
+    <dt>Photos</dt><dd><span>Une vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour un unipôle ou une grande façade.</span><span>Une photo nette de l’affiche.</span><span>S’il est vide, fais quand même le relevé : on ne le connaît pas encore.</span></dd>
+    <dt>GPS</dt><dd>Prends la position debout devant le panneau.</dd>
+    <dt>Observations libres</dt><dd><span>${y?'Le code est déjà copié, colle-le dans le texte.':'Copie ce code et colle-le dans le texte.'} C’est la dernière question.</span><button class="plaque" data-n="copier">${etat.nouveau}</button></dd></dl>`
+  $('#gestes').hidden=false
+  $('#gestes').innerHTML=`<div class="trois"><button data-n="annuler">Annuler</button><button data-n="copier" class="${y?'':'plein'}">${y?'Code copié':'Copier le code'}</button><button data-n="fait" class="${y?'plein':''}">Relevé fait</button></div>`
+  $('#fiche').scrollTop=0
+}
 function fiche(){
+  if(etat.nouveau)return ficheNeuf()
   const y=P[vu],s=e(y.k),et=etat.etape?.[0]===y.k?etat.etape[1]:etat.trajet?.includes(y.k)?pret(y.k):0,f=$('#fiche')
   if(!reste(jour)&&!etat.revoir)return bilan()
   f.innerHTML=`<div class="tete"><span class="borne">${vu+1}</span><div><h1>${esc(y.c)}</h1><p>${esc(y.s)}${y.b?`, près de ${esc(y.b[0])}`:y.r?`, ${esc(y.r)}`:''}</p></div>
@@ -97,12 +123,12 @@ function fiche(){
 }
 function texteBilan(){
   const h=temps(),l=s=>P.filter(y=>e(y.k)===s),c=x=>x.length?` (${x.map(y=>y.k).join(', ')})`:'',r=P.filter(y=>!e(y.k))
-  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}\nTemps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
+  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}\nTemps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${neufs().length?`\nNouveaux panneaux : ${neufs().length}${c(neufs())}`:''}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
 }
 function bilan(){
   const h=temps(),suite=Object.keys(D.j).find(j=>reste(j)),n=(s,mot)=>{const c=P.filter(y=>e(y.k)===s).length;return`${c} ${c<2?mot:mot.replace(/(\S+)/g,'$1s')}`}
   $('#gestes').hidden=true
-  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}.${h?` Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}, soit ${duree(Math.round(h.reel))} pour ${duree(Math.round(h.prevu))} prévues.`:''}</p>
+  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}${neufs().length?`, ${neufs().length} ${neufs().length>1?'nouveaux':'nouveau'}`:''}.${h?` Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}, soit ${duree(Math.round(h.reel))} pour ${duree(Math.round(h.prevu))} prévues.`:''}</p>
     <a class="plein bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>
     <button class="bloc" id="copieBilan">Copier le bilan</button><button class="bloc" id="revoir">Revoir les panneaux</button>${suite?`<button class="bloc" data-j="${suite}">Passer à la sortie ${suite}</button>`:''}`
 }
@@ -123,7 +149,6 @@ function dessin(cadre){
 }
 function aller(i){vu=Math.max(0,Math.min(P.length-1,i));haut();fiche();dessin()}
 function sortie(j){jour=String(j);P=D.j[jour].p;etat.jour=jour;etat.revoir=false;garder();const i=P.findIndex(y=>!e(y.k));fermer();aller(i<0?0:i)}
-const partager=()=>window.open(`https://wa.me/?text=${encodeURIComponent(texteBilan())}`,'_blank','noopener')
 // Le code du prochain panneau est copié d'avance : l'agent ne revient sur la page qu'une fois par panneau.
 const pret=k=>etat.copie===k?2:1
 const preparer=()=>{const k=P[vu].k;return copier(k).then(ok=>{etat.copie=ok?k:null;garder();fiche();return ok})}
@@ -156,11 +181,12 @@ function moi(){
 }
 document.addEventListener('click',v=>{
   const b=v.target.closest('button,[data-g]');if(!b)return;const d=b.dataset
-  if(d.v)aller(vu+ +d.v);else if(d.i){etat.revoir=true;fermer();aller(+d.i)}else if(d.j)sortie(d.j);else if(d.m)marquer(d.m)
+  if(d.n)d.n==='copier'?copierNeuf():finNeuf(d.n==='fait');else if(b.id==='nouveau')nouveau()
+  else if(d.v)aller(vu+ +d.v);else if(d.i){etat.revoir=true;fermer();aller(+d.i)}else if(d.j)sortie(d.j);else if(d.m)marquer(d.m)
   else if(d.g==='0'){partir();etat.trajet=trajet().k;const k=P[vu].k;if(etat.copie===k)etape(2);else preparer().then(()=>etape(pret(k)))}
   else if(d.g==='1'||b.id==='plaque')code();else if(d.g==='2')marquer('fait')
   else if(b.id==='menu')$('#liste').hidden?liste():fermer();else if(b.id==='fermer')fermer()
-  else if(b.id==='tout')carte.fitBounds(P.map(p=>[p.la,p.lo]),{padding:[24,24]});else if(b.id==='moi')moi();else if(b.id==='bilan')partager()
+  else if(b.id==='tout')carte.fitBounds(P.map(p=>[p.la,p.lo]),{padding:[24,24]});else if(b.id==='moi')moi();
   else if(b.id==='refaire'){delete etat.p[P[vu].k];garder();aller(vu)}
   else if(b.id==='revoir'){etat.revoir=true;aller(0)}else if(b.id==='copieBilan')copier(texteBilan()).then(o=>dire(o?'Bilan copié':'Copie impossible'))
 })
