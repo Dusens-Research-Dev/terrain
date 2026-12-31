@@ -75,7 +75,7 @@ function avis(y){
   return t
 }
 function fiche(){
-  const y=P[vu],s=e(y.k),et=etat.etape?.[0]===y.k?etat.etape[1]:etat.trajet?.includes(y.k)?1:0,f=$('#fiche')
+  const y=P[vu],s=e(y.k),et=etat.etape?.[0]===y.k?etat.etape[1]:etat.trajet?.includes(y.k)?pret(y.k):0,f=$('#fiche')
   if(!reste(jour)&&!etat.revoir)return bilan()
   f.innerHTML=`<div class="tete"><span class="borne">${vu+1}</span><div><h1>${esc(y.c)}</h1><p>${esc(y.s)}${y.b?`, près de ${esc(y.b[0])}`:y.r?`, ${esc(y.r)}`:''}</p></div>
     <div class="pas"><button data-v="-1" aria-label="Panneau précédent" ${vu?'':'disabled'}><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><button data-v="1" aria-label="Panneau suivant" ${vu<P.length-1?'':'disabled'}><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
@@ -88,10 +88,10 @@ function fiche(){
     ${y.s==='Panneau'?'':`<dt>Type de support</dt><dd><b>${esc(y.s)}</b></dd>`}
     <dt>Photos</dt><dd>${photos(y).map(t=>`<span>${t}</span>`).join('')}</dd>
     <dt>GPS</dt><dd>Prends la position debout devant le panneau.</dd>
-    <dt>Observations libres</dt><dd><span>Colle ce code dans le texte. C’est la dernière question. S’il y a un enregistrement vocal, colle quand même le code.</span><button class="plaque" id="plaque">${y.k}</button></dd></dl>`
+    <dt>Observations libres</dt><dd><span>${etat.copie===y.k?'Le code est déjà copié, colle-le dans le texte.':'Copie ce code et colle-le dans le texte.'} C’est la dernière question. S’il y a un enregistrement vocal, colle quand même le code.</span><button class="plaque" id="plaque">${y.k}</button></dd></dl>`
   $('#gestes').hidden=false
   const tr=trajet(),plein=i=>!s&&i===et?'plein':''
-  $('#gestes').innerHTML=`<div class="trois"><a class="bouton ${plein(0)}" data-g="0" target="_blank" rel="noopener" href="${tr.url}"><span>Y aller<small>${tr.fin>vu+1?`n° ${vu+1} à ${tr.fin}`:`n° ${vu+1}`}</small></span></a>${['Copier le code','Relevé fait'].map((t,i)=>`<button data-g="${i+1}" class="${plein(i+1)}">${t}</button>`).join('')}</div>
+  $('#gestes').innerHTML=`<div class="trois"><a class="bouton ${plein(0)}" data-g="0" target="_blank" rel="noopener" href="${tr.url}"><span>Y aller<small>${tr.fin>vu+1?`n° ${vu+1} à ${tr.fin}`:`n° ${vu+1}`}</small></span></a>${[etat.copie===y.k?'Code copié':'Copier le code','Relevé fait'].map((t,i)=>`<button data-g="${i+1}" class="${plein(i+1)}">${t}</button>`).join('')}</div>
     <div class="deux"><button data-m="vide">Vide, je continue</button><button data-m="introuvable">Introuvable</button></div>`
   f.scrollTop=0;distance()
 }
@@ -124,14 +124,18 @@ function dessin(cadre){
 function aller(i){vu=Math.max(0,Math.min(P.length-1,i));haut();fiche();dessin()}
 function sortie(j){jour=String(j);P=D.j[jour].p;etat.jour=jour;etat.revoir=false;garder();const i=P.findIndex(y=>!e(y.k));fermer();aller(i<0?0:i)}
 const partager=()=>window.open(`https://wa.me/?text=${encodeURIComponent(texteBilan())}`,'_blank','noopener')
+// Le code du prochain panneau est copié d'avance : l'agent ne revient sur la page qu'une fois par panneau.
+const pret=k=>etat.copie===k?2:1
+const preparer=()=>{const k=P[vu].k;return copier(k).then(ok=>{etat.copie=ok?k:null;garder();fiche();return ok})}
 function marquer(s){
   const y=P[vu],avant=etat.p[y.k],de=vu;partir();etat.p[y.k]={s,t:Date.now()};etat.etape=null;garder()
   let i=P.findIndex((x,n)=>n>vu&&!e(x.k));if(i<0)i=P.findIndex(x=>!e(x.k))
   aller(i<0?vu:i)
-  dire(`N° ${de+1} : ${MOT[s].toLowerCase()}`,()=>{if(avant)etat.p[y.k]=avant;else delete etat.p[y.k];garder();aller(de)})
+  const mot=`N° ${de+1} : ${MOT[s].toLowerCase()}`,annuler=()=>{if(avant)etat.p[y.k]=avant;else delete etat.p[y.k];garder();aller(de)}
+  dire(mot,annuler);if(i>=0)preparer().then(ok=>ok&&dire(`${mot}. Code du n° ${i+1} copié`,annuler))
 }
 const etape=n=>{etat.etape=[P[vu].k,n];garder();montre();setTimeout(fiche,50)}
-async function code(){const k=P[vu].k;partir();dire(await copier(k)?`${k} est copié`:`Copie impossible, note le code ${k}`);if((etat.etape?.[0]===k?etat.etape[1]:0)<2)etape(2)}
+async function code(){const k=P[vu].k;partir();dire(await preparer()?`${k} est copié`:`Copie impossible, note le code ${k}`);etape(2)}
 function liste(){
   const l=$('#liste');l.hidden=false;$('#menu').setAttribute('aria-expanded','true')
   l.innerHTML=`<div class="barre"><h1>${esc(A.nom)}</h1><button id="fermer">Fermer</button></div>
@@ -153,7 +157,7 @@ function moi(){
 document.addEventListener('click',v=>{
   const b=v.target.closest('button,[data-g]');if(!b)return;const d=b.dataset
   if(d.v)aller(vu+ +d.v);else if(d.i){etat.revoir=true;fermer();aller(+d.i)}else if(d.j)sortie(d.j);else if(d.m)marquer(d.m)
-  else if(d.g==='0'){partir();etat.trajet=trajet().k;etape(etat.etape?.[0]===P[vu].k&&etat.etape[1]||1)}
+  else if(d.g==='0'){partir();etat.trajet=trajet().k;const k=P[vu].k;if(etat.copie===k)etape(2);else preparer().then(()=>etape(pret(k)))}
   else if(d.g==='1'||b.id==='plaque')code();else if(d.g==='2')marquer('fait')
   else if(b.id==='menu')$('#liste').hidden?liste():fermer();else if(b.id==='fermer')fermer()
   else if(b.id==='tout')carte.fitBounds(P.map(p=>[p.la,p.lo]),{padding:[24,24]});else if(b.id==='moi')moi();else if(b.id==='bilan')partager()

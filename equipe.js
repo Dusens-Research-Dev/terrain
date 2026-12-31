@@ -3,7 +3,7 @@ const base=location.href.split('#')[0].replace(/equipe(\.html)?$/,'')
 const url=(a,j)=>`${base}#${a.id}-${a.cle}${j?`-${j}`:''}`
 const communes=d=>[...new Set(d.p.map(y=>y.c))]
 const phrase=l=>l.length<2?l[0]:`${l.slice(0,-1).join(', ')} et ${l.at(-1)}`
-const message=(a,j)=>{const d=a.j[j];return`Salam ${a.nom}, voici ta sortie ${j} : ${d.p.length} panneaux, environ ${duree(d.min)} avec l’aller et le retour.\nCommunes, dans l’ordre : ${communes(d).join(', ')}.\nIl te faut l’application Google Maps sur ton téléphone.\nOuvre ton itinéraire : ${url(a,j)}`}
+const message=(a,j)=>{const d=a.j[j];return`Salam ${a.nom}, voici ta sortie ${j} : ${d.p.length} panneaux, environ ${duree(d.min)} avec l’aller et le retour.\nCommunes, dans l’ordre : ${communes(d).join(', ')}.\nDevant chaque panneau : remplis SensQuest, colle le code déjà copié dans « Observations libres », puis reviens toucher « Relevé fait ».\nIl te faut l’application Google Maps sur ton téléphone.\nOuvre ton itinéraire : ${url(a,j)}`}
 const note=(a,j)=>D.notes[a.id+j]||''
 function agents(){
   const env=lire('terrain-envois',{})
