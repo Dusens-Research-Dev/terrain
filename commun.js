@@ -1,0 +1,24 @@
+// Les données sont chiffrées : la clé n'existe que dans le lien envoyé, après le « # ».
+const $=s=>document.querySelector(s)
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const duree=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`
+const metres=m=>m<1000?`${Math.round(m/10)*10||10} m`:`${(m/1000).toFixed(1).replace('.',',')} km`
+const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+const tuiles=c=>{L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(c);c.attributionControl.setPrefix('')}
+async function ouvrir(garde){
+  const h=location.hash.slice(1)||lire(garde,''),[id,cle,jour,suite]=h.split('-')
+  if(!/^\d$/.test(id)||!cle)throw Error('lien')
+  const r=await fetch(`d/${id}.bin`);if(!r.ok)throw Error('reseau')
+  const b=new Uint8Array(await r.arrayBuffer()),k=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(cle))
+  let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))}catch{throw Error('lien')}
+  ecrire(garde,`${id}-${cle}`)
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-2')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
+  return{D:JSON.parse(new TextDecoder().decode(t)),id,cle,suite,jour:+jour||0}
+}
+const refus=e=>{document.body.innerHTML=`<main class="refus"><h1>${e.message==='lien'?'Lien incomplet':'Pas de réseau'}</h1><p>${e.message==='lien'?'Ouvre le lien complet reçu sur WhatsApp, sans le recopier à la main.':'La page n’a pas pu se charger. Vérifie ta connexion, puis recharge.'}</p><button class="plein" onclick="location.reload()">Recharger</button></main>`}
+async function copier(t){
+  try{await navigator.clipboard.writeText(t);return true}catch{}
+  const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok
+}
+let fin;function dire(t,annuler){const m=$('#mot');m.innerHTML=`<span>${esc(t)}</span>`;if(annuler){const b=document.createElement('button');b.textContent='Annuler';b.onclick=()=>{m.hidden=true;annuler()};m.append(b)}m.hidden=false;clearTimeout(fin);fin=setTimeout(()=>m.hidden=true,annuler?7000:2600)}

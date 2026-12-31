@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Itinéraire du jour</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head>
+<body class="agent">
+<header><button id="menu" aria-expanded="false"><strong id="titre"></strong><span id="compte"></span></button><div id="avance" role="img"></div>
+<p id="alerte" class="bandeau" hidden>Ce navigateur n’enregistre pas ton avancement. Ouvre le lien dans Chrome, hors navigation privée.</p>
+<p id="chrome" class="bandeau" hidden>Pour ne rien perdre, <a>ouvre cette page dans Chrome</a>.</p></header>
+<div id="carte" aria-label="Carte de la sortie"></div>
+<div id="outils"><button id="tout">Toute la sortie</button><button id="moi">Où suis-je ?</button><button id="bilan">Bilan</button></div>
+<main id="fiche"></main>
+<nav id="gestes"></nav>
+<section id="liste" hidden></section>
+<div id="mot" role="status" hidden></div>
+<script src="leaflet.js"></script><script src="commun.js"></script><script src="agent.js"></script>
+</body></html>
