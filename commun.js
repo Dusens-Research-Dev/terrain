@@ -7,13 +7,14 @@ const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 const tuiles=c=>{L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(c);c.attributionControl.setPrefix('')}
 async function ouvrir(garde){
-  const h=location.hash.slice(1)||lire(garde,''),[id,cle,jour,suite]=h.split('-')
-  if(!/^\d$/.test(id)||!cle)throw Error('lien')
+  // Certaines messageries ajoutent du texte après le lien : on ne lit que la partie connue.
+  const m=x=>x.match(/^#?(\d)-([A-Za-z0-9]{20})(?![A-Za-z0-9])(?:-(\d))?(?:-([0-9a-z]+))?/),[,id,cle,jour,suite]=m(location.hash)||(location.hash.length>1?null:m(lire(garde,'')))||[]
+  if(!id)throw Error('lien')
   const r=await fetch(`d/${id}.bin`);if(!r.ok)throw Error('reseau')
   const b=new Uint8Array(await r.arrayBuffer()),k=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(cle))
   let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),b.slice(12))}catch{throw Error('lien')}
   ecrire(garde,`${id}-${cle}`)
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-2')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>caches.open('terrain-3')).then(c=>c.add(`d/${id}.bin`)).catch(()=>{})
   return{D:JSON.parse(new TextDecoder().decode(t)),id,cle,suite,jour:+jour||0}
 }
 const refus=e=>{document.body.innerHTML=`<main class="refus"><h1>${e.message==='lien'?'Lien incomplet':'Pas de réseau'}</h1><p>${e.message==='lien'?'Ouvre le lien complet reçu sur WhatsApp, sans le recopier à la main.':'La page n’a pas pu se charger. Vérifie ta connexion, puis recharge.'}</p><button class="plein" onclick="location.reload()">Recharger</button></main>`}
