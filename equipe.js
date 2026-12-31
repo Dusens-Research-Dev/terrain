@@ -5,10 +5,9 @@ const url=(a,j)=>`${base}#${a.id}-${a.cle}${j?`-${j}`:''}`
 const communes=d=>[...new Set(d.p.map(y=>y.c))]
 const phrase=l=>l.length<2?l[0]:`${l.slice(0,-1).join(', ')} et ${l.at(-1)}`
 const message=(a,j)=>{const d=a.j[j];return`Salam ${a.nom}, voici ta sortie ${j} : ${d.p.length} panneaux, environ ${duree(d.min)} avec l’aller et le retour.\nCommunes, dans l’ordre : ${communes(d).join(', ')}.\n\nAvant de partir : téléphone chargé, localisation activée, Google Maps et SensQuest installés, objectif de la caméra essuyé.\n\nÀ chaque panneau :\n1. Remplis SensQuest.\n2. À la dernière question, « Observations libres », appuie longuement et touche « Coller » : le code du panneau est déjà copié.\n3. Reviens sur la page et touche « Relevé fait » : le code du panneau suivant se copie tout seul.\nPanneau entièrement vide : touche seulement « Vide, je continue ».\nPanneau en plus sur le chemin : touche « Nouveau panneau » sur la carte et fais son relevé de la même façon.\n\nOuvre ton itinéraire : ${url(a,j)}`}
-const note=(a,j)=>D.notes[a.id+j]||''
 function agents(){
   const env=lire('terrain-envois',{})
-  $('#agents').innerHTML=D.a.map((a,n)=>{const d=a.j[jour],k=a.id+jour;return`<article class="t${n}"><h2>${esc(a.nom)}</h2><p class="chiffres">${d.p.length} panneaux, environ ${duree(d.min)}</p><p>${esc(phrase(communes(d)))}</p>${note(a,jour)?`<p class="avis">${esc(note(a,jour))}</p>`:''}
+  $('#agents').innerHTML=D.a.map((a,n)=>{const d=a.j[jour],k=a.id+jour;return`<article class="t${n}"><h2>${esc(a.nom)}</h2><p class="chiffres">${d.p.length} panneaux, environ ${duree(d.min)}</p><p>${esc(phrase(communes(d)))}</p>
     <div class="envoi"><a class="plein" data-e="${k}" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message(a,jour))}">Envoyer par WhatsApp</a><button data-c="${n}">Copier</button><a class="bouton" target="_blank" rel="noopener" href="${url(a,jour)}">Voir</a></div>
     <p class="trace">${env[k]?`Ouvert dans WhatsApp le ${esc(env[k])}`:''}</p></article>`}).join('')
 }
@@ -20,7 +19,7 @@ function dessin(){
   carte.fitBounds(b,{padding:[36,36]})
 }
 function choisir(j){
-  jour=j;$('#titre').textContent=`Sortie ${j}`+(j==1?`, ${D.date1}`:'')
+  jour=j;$('#titre').textContent=`Sortie ${j}`
   const t=D.a.map(a=>a.j[j]);$('#total').textContent=`${t.reduce((s,d)=>s+d.p.length,0)} panneaux pour les trois agents.`
   $('#jours').innerHTML=[1,2,3,4,5,6].map(n=>`<button data-j="${n}" ${n==j?'aria-current="true"':''}>${n}</button>`).join('')
   agents();dessin()
@@ -35,12 +34,13 @@ document.addEventListener('click',v=>{
   if(d.j){choisir(+d.j);scrollTo({top:0,behavior:'smooth'})}else if(d.c)copier(message(D.a[d.c],jour)).then(o=>dire(o?`Message pour ${D.a[d.c].nom} copié`:'Copie impossible'))
   else{const x=lire('terrain-envois',{});x[d.e]=new Date().toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});ecrire('terrain-envois',x);agents()}
 })
+const quand=t=>{const d=new Date(t);return`${d.toDateString()===new Date().toDateString()?'':`le ${d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})} `}à ${heure(t)}`}
 function avancement(){
   const l=D.a.map((a,n)=>{
     const s=Object.entries(a.j).map(([j,d])=>({j,p:d.p,f:d.p.map(y=>av?.r[y.k]||0)})).filter(s=>s.f.some(Boolean)).sort((x,y)=>Math.max(...y.f)-Math.max(...x.f))[0]
     if(!s)return`<li class="t${n}"><h3>${esc(a.nom)}</h3><p>Pas encore de relevé reçu.</p></li>`
     const nv=Object.keys(av.n||{}).filter(k=>k[8]===a.nom[0]).length,nb=s.f.filter(Boolean).length,rang=s.f.findLastIndex(Boolean)+1
-    return`<li class="t${n}"><h3>${esc(a.nom)}, sortie ${s.j}</h3><p>Panneau n° ${rang} sur ${s.p.length}, ${nb} relevé${nb>1?'s':''} reçu${nb>1?'s':''}, le dernier à ${heure(Math.max(...s.f))}.${nv?` ${nv} ${nv>1?'nouveaux panneaux trouvés':'nouveau panneau trouvé'} depuis le début.`:''}</p><div class="pas" aria-hidden="true">${s.f.map((t,i)=>`<i class="${t?'recu':i<rang?'passe':''}"></i>`).join('')}</div></li>`})
+    return`<li class="t${n}"><h3>${esc(a.nom)}, sortie ${s.j}</h3><p>Panneau n° ${rang} sur ${s.p.length}, ${nb} relevé${nb>1?'s':''} reçu${nb>1?'s':''}, le dernier ${quand(Math.max(...s.f))}.${nv?` ${nv} ${nv>1?'nouveaux panneaux trouvés':'nouveau panneau trouvé'} depuis le début.`:''}</p><div class="pas" aria-hidden="true">${s.f.map((t,i)=>`<i class="${t?'recu':i<rang?'passe':''}"></i>`).join('')}</div></li>`})
   const nb=Object.keys(av?.r||{}).length,vieux=av&&Date.now()-av.maj>45*6e4
   $('#avancement').innerHTML=`<h2>Avancement</h2><p class="${vieux?'avis':''}">${!av?'Avancement indisponible pour le moment.':`${vieux?`Pas de mise à jour depuis ${new Date(av.maj).toLocaleDateString('fr-FR',{weekday:'long'})} à ${heure(av.maj)}.`:`Mis à jour à ${heure(av.maj)}, toutes les 15 minutes.`} ${nb?`${nb} relevé${nb>1?'s':''} reçu${nb>1?'s':''} dans SensQuest depuis le début.`:'Aucun relevé reçu pour le moment.'}`}</p>${nb?`<ul>${l.join('')}</ul><p class="trace">Case pleine : relevé reçu. Case grise : panneau passé sans relevé, vide le plus souvent. Le bilan de l’agent le précise.</p>`:''}`
 }

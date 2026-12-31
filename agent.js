@@ -10,7 +10,7 @@ function depuisLien(t){
   for(let i=CODES.length-1;i>=0;i--){const s=NOMS[Number(n%4n)];n/=4n;if(s&&!etat.p[CODES[i]]){etat.p[CODES[i]]={s,t:0};pris++}}
   return pris
 }
-// Heure de départ (5 signes) puis minute de passage de chaque panneau de la sortie (2 signes) : le bilan porte ainsi les temps réels.
+// Début de la mesure (5 signes, jamais affiché : les agents sortent quand ils veulent) puis minute de passage de chaque panneau de la sortie (2 signes) : le bilan porte ainsi les temps réels.
 const minute=t=>Math.floor(t/6e4)*6e4
 const ordre=()=>D.j[jour].p.map(y=>y.k).sort()
 const horaires=()=>{const d=etat.debut[jour];return d?'-'+Math.floor(d/6e4).toString(36)+ordre().map(k=>{const t=etat.p[k]?.t;return(t?Math.max(0,Math.min(1294,(minute(t)-d)/6e4)):1295).toString(36).padStart(2,'0')}).join(''):''}
@@ -49,13 +49,15 @@ function temps(){
   const d=etat.debut[jour];if(!d)return null
   let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>minute(etat.p[x.k].t)-minute(etat.p[y.k].t))){const t=minute(etat.p[y.k].t),m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?y.t+y.a:m;prevu+=y.t+y.a;a=Math.max(a,t)}
   const r=P.filter(y=>!e(y.k)).reduce((s,y)=>s+y.t+y.a,0),m=(Date.now()-a)/6e4,pause=r>0&&m>PAUSE,cours=r&&!pause?m:0
+  // Bloqué à un panneau, l'agent ne gagne pas de temps sur les suivants : on ne retire que la durée prévue de celui-ci.
+  const y=e(P[vu].k)?P.find(y=>!e(y.k)):P[vu],ici=y?y.t+y.a:0
   // La suite est prévue à l'allure réelle de l'agent, corrigée peu à peu pour ne pas sauter au premier panneau.
-  const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));return{d,a,reel:reel+cours,prevu,pause,fin:Date.now()+Math.max(r?1:0,r*allure-cours)*6e4}
+  const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));return{d,a,reel:reel+cours,prevu,pause,encore:Math.max(5,Math.round((r*allure-Math.min(cours,ici*allure))/5)*5)}
 }
 function montre(){
   const t=temps(),[g,d]=$('#temps').children,m=x=>duree(Math.round(x))
-  g.textContent=!t?`Prévu : ${m(D.j[jour].min)}, retour compris`:!reste(jour)?`Durée : ${m(t.reel)}`:t.pause?'En pause':`Départ à ${heure(t.d)}, depuis ${m(t.reel)}`
-  d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t&&!t.pause?`Fin vers ${heure(t.fin)}`:''
+  g.textContent=!t?`Prévu : ${m(D.j[jour].min)}, retour compris`:!reste(jour)?`Durée : ${m(t.reel)}`:t.pause?'En pause':t.reel<1?'En route':`En route depuis ${m(t.reel)}`
+  d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t?`Encore ${duree(t.encore)} environ`:''
 }
 setInterval(()=>P&&montre(),20000)
 const MOT={fait:'Relevé fait',vide:'Vide',introuvable:'Introuvable'}
@@ -123,17 +125,17 @@ function fiche(){
 }
 function texteBilan(){
   const h=temps(),l=s=>P.filter(y=>e(y.k)===s),c=x=>x.length?` (${x.map(y=>y.k).join(', ')})`:'',r=P.filter(y=>!e(y.k))
-  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}\nTemps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${neufs().length?`\nNouveaux panneaux : ${neufs().length}${c(neufs())}`:''}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
+  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Temps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${neufs().length?`\nNouveaux panneaux : ${neufs().length}${c(neufs())}`:''}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
 }
 function bilan(){
   const h=temps(),suite=Object.keys(D.j).find(j=>reste(j)),n=(s,mot)=>{const c=P.filter(y=>e(y.k)===s).length;return`${c} ${c<2?mot:mot.replace(/(\S+)/g,'$1s')}`}
   $('#gestes').hidden=true
-  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}${neufs().length?`, ${neufs().length} ${neufs().length>1?'nouveaux':'nouveau'}`:''}.${h?` Départ à ${heure(h.d)}, dernier panneau à ${heure(h.a)}, soit ${duree(Math.round(h.reel))} pour ${duree(Math.round(h.prevu))} prévues.`:''}</p>
+  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}${neufs().length?`, ${neufs().length} ${neufs().length>1?'nouveaux':'nouveau'}`:''}.${h?` Temps réel : ${duree(Math.round(h.reel))}, prévu : ${duree(Math.round(h.prevu))}.`:''}</p>
     <a class="plein bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>
     <button class="bloc" id="copieBilan">Copier le bilan</button><button class="bloc" id="revoir">Revoir les panneaux</button>${suite?`<button class="bloc" data-j="${suite}">Passer à la sortie ${suite}</button>`:''}`
 }
 function haut(){
-  const n=P.length-reste(jour);$('#titre').textContent=`Sortie ${jour}`+(+jour===1?`, ${D.date1}`:'');$('#compte').textContent=`${n} sur ${P.length}`
+  const n=P.length-reste(jour);$('#titre').textContent=`Sortie ${jour}`;$('#compte').textContent=`${n} sur ${P.length}`
   montre();$('#avance').setAttribute('aria-label',`${n} panneaux passés sur ${P.length}`)
   $('#avance').innerHTML=groupes().map(g=>`<span style="flex:${g.l.length}">${g.l.map(i=>`<i class="${i===vu?'ici':e(P[i].k)?'ok':''}"></i>`).join('')}</span>`).join('')
 }
