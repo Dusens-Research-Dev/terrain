@@ -3,11 +3,13 @@
 <title>Itinéraire du jour</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head>
 <body class="agent">
-<header><button id="menu" aria-expanded="false"><strong id="titre"></strong><span id="compte"></span></button><div id="avance" role="img"></div><p id="temps"><span></span><span></span></p>
+<header><button id="menu" aria-expanded="false"><strong id="titre"></strong><span id="compte"></span></button><div id="avance" role="slider" tabindex="0" aria-valuemin="1"></div><p id="temps"><span></span><span></span></p>
 <p id="alerte" class="bandeau" hidden>Ce navigateur n’enregistre pas ton avancement. Ouvre le lien dans Safari ou Chrome, hors navigation privée.</p>
 <p id="chrome" class="bandeau" hidden>Pour ne rien perdre, <a>ouvre cette page dans <span>Chrome</span></a>.</p></header>
 <div id="carte" aria-label="Carte de la sortie"></div>
+<p id="bulle" aria-hidden="true" hidden></p>
 <div id="outils"><button id="tout">Tout voir</button><button id="moi">Où suis-je ?</button><button id="nouveau">Nouveau panneau</button></div>
+<button id="grand" aria-pressed="false">Agrandir</button>
 <main id="fiche"></main>
 <nav id="gestes"></nav>
 <section id="liste" hidden></section>
