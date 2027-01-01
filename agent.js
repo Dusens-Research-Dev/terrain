@@ -71,6 +71,7 @@ const groupes=()=>{const g=[];P.forEach((y,i)=>{const n=y.c+(y.z&&` (partie ${y.
 function photos(y){
   if(abribus(y))return['<b>Un seul relevé et un seul code pour les abribus posés côte à côte</b>. Indique leur nombre.',`Une seule vue d’ensemble, où on les voit tous${y.l>=40?', prise de biais, au bout de la ligne':''}.`,'Une photo par affiche, 5 au plus par abribus.']
   const autre=y.pr?.[1]?`le n° ${y.pr[1]}`:'l’autre panneau'
+  if(y.au&&!y.tt)return[`Vue d’ensemble : <b>au premier arrêt</b>, ${y.pr?'15 à 20 m avant le panneau, pas plus':'30 à 50 m avant le panneau'}.${y.pr?` Ne cadre pas ${autre}.`:''}`,'Au deuxième arrêt, devant le panneau : photo nette de l’affiche, en entier. Face vide : photo de l’emplacement.','Face arrière affichée : réponds « Oui » et photographie-la de ton côté, sans traverser la voie.']
   if(y.pr&&y.s.startsWith('Façade'))return[`Vue d’ensemble : <b>recule juste assez pour la voir en entier</b>, sans cadrer ${autre}.`,'Une photo par affiche, 5 au plus.']
   if(y.pr)return[`Vue d’ensemble : <b>recule de 15 à 20 m, pas plus</b>, même si SensQuest dit 30 à 50 m. Ne cadre pas ${autre}.`,'Photo nette de l’affiche, en entier. Face vide : photo de l’emplacement.','Face arrière affichée : réponds « Oui » et refais les mêmes photos, à la même distance.']
   if(y.s.startsWith('Façade'))return['Vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour une grande façade.','Une photo par affiche, 5 au plus.']
@@ -88,17 +89,21 @@ const colles=y=>P.map((x,i)=>[x,i+1]).filter(([x])=>x!==y&&vol([x.la,x.lo],[y.la
 function avis(y){
   const t=[],l=colles(y),c=[y,...l.map(x=>x[0])].some(x=>!abribus(x))?l:[]
   // Sécurité d'abord : ces lignes passent avant toutes les autres.
-  if(y.il)t.push('Ce panneau est au milieu de la route : ne traverse pas. Gare-toi sur le trottoir, prends tes photos et le GPS de là.')
+  if(y.tt)t.push('Voie rapide avec un trottoir : gare la moto sur ce trottoir, du côté du panneau, et restes-y. Ne traverse jamais.')
+  else if(y.au){t.push('Voie rapide : arrête-toi sur le bord, du côté du panneau, dans son sens. Ne traverse jamais à pied.');t.push(`Deux arrêts de moto : ${y.pr?'15 à 20 m':'30 à 50 m'} avant pour la vue d’ensemble, puis devant le panneau.`)}
+  else if(y.bo)t.push('Panneau au milieu d’une route où l’on roule vite : reste au bord, de ton côté. Photos et GPS de là, ne traverse pas.')
+  else if(y.il)t.push('Petit rond-point ou îlot : gare-toi juste à côté et va-y à pied quand la voie est libre, sans gêner personne.')
+  else if(y.en)t.push('Le panneau est juste en face : gare la moto de ce côté, au bord, et traverse quand la rue est libre. Pas besoin de faire le tour.')
   else if(y.ga)t.push('Grande route : gare-toi sur le trottoir, du côté du panneau. Ne traverse pas, recule sur ce même trottoir.')
   if(y.po)t.push('Police, gendarmerie ou caserne tout près : cadre seulement le panneau. Si on te dit d’arrêter, arrête et touche « Dangereux ».')
   if(c.length)t.push(`${c.length+1} supports se touchent ici : celui-ci et ${numeros(c.map(x=>x[1]))}. Un relevé et un code pour chacun.`)
   if(y.x)t.push(`Plusieurs abribus se suivent ici${y.l>=40?`, sur ${metres(y.l)} environ`:''} : un seul relevé, un seul code. Fais-les tous à pied. « Vide » seulement s’ils sont tous vides.`)
   const ici=n=>n===vu+2?`le n° ${n}`:`les n° ${vu+2} à ${n}`
   if(y.n)t.push(y.e<20?`${n1(ici(y.n))} ${y.n===vu+2?'est':'sont'} au même endroit : ne déplace pas la moto.`:`Gare la moto ici : ${ici(y.n)} se ${y.n===vu+2?'fait':'font'} à pied, à ${metres(y.e)} au plus. Verrouille-la et garde-la en vue.`)
-  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.`)+(y.trav?' Traverse au passage piéton.':'')+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
+  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.`)+(y.trav?' Traverse quand la rue est libre.':'')+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
   const face=abribus(y)?P.map((x,i)=>[x,i+1]).filter(([x])=>x!==y&&abribus(x)&&vol([x.la,x.lo],[y.la,y.lo])<60).map(x=>x[1]):[]
   if(face.length)t.push(face.length>1?`Les abribus ${numeros(face).slice(4)}, sur un autre trottoir ou un autre quai, ont chacun leur code et leur relevé.`:`L’abribus n° ${face[0]}, sur un autre trottoir ou un autre quai, a son propre code et son propre relevé.`)
-  const recul=!y.pr||abribus(y)?'':y.s.startsWith('Façade')?'recule juste assez pour voir la façade en entier':'recule de 15 à 20 m, pas plus, et ne cadre que ce panneau'
+  const recul=!y.pr||y.au&&!y.tt||abribus(y)?'':y.s.startsWith('Façade')?'recule juste assez pour voir la façade en entier':'recule de 15 à 20 m, pas plus, et ne cadre que ce panneau'
   if(y.pr&&!c.some(x=>x[1]===y.pr[1]))t.push(`Un autre panneau est à ${metres(y.pr[0])} environ${y.pr[1]?`, le n° ${y.pr[1]}`:''}${recul?` : ${recul}`:''}.`)
   else if(recul)t.push(`Vue d’ensemble : ${recul}.`)
   if(y.cote)t.push('Il est de l’autre côté de la voie. Fais le tour à moto, ne traverse pas à pied.')
@@ -112,7 +117,7 @@ function avis(y){
   if(y.av)t.push(`Tu passes devant ${numeros(y.av)} sans t’arrêter : ${y.av.length>1?'prévus':'prévu'} plus loin.`)
   if(y.imp)t.push('Position approximative : cherche jusqu’à 100 m autour du point, des deux côtés de la rue.')
   if(y.dbl)t.push(y.dbl[1]?`Peut-être le même panneau que ${y.dbl[0]}, le n° ${y.dbl[1]}. S’il n’y en a qu’un sur place, touche « Introuvable » pour celui-ci.`:`Peut-être le même panneau que ${y.dbl[0]}, prévu dans une autre sortie. Fais ton relevé normalement.`)
-  if(!abribus(y)&&!y.il)t.push('GPS : reviens devant le panneau.')
+  if(!abribus(y)&&!y.bo&&(!y.au||y.tt))t.push('GPS : reviens devant le panneau.')
   return t
 }
 // Les consignes qui valent pour tous les panneaux se replient : la carte prend la place. Le choix est gardé d'un arrêt à l'autre.
@@ -141,7 +146,7 @@ function ficheNeuf(){
   $('#fiche').innerHTML=`<div class="tete"><span class="borne">+</span><div><h1>Nouveau panneau</h1><p>Trouvé sur ton chemin</p></div></div>
     <p class="avis">S’il a déjà un numéro ou un point gris sur la carte, il est prévu : touche « Annuler ».</p>
     <h2>Dans SensQuest</h2>
-    <ul class="tirets"><li>Jamais sur une autoroute, une bretelle ou un pont : touche « Annuler ».</li>
+    <ul class="tirets"><li>Sur une voie rapide : seulement s’il est de ton côté, moto arrêtée sur le bord. Sinon, touche « Annuler ».</li>
     <li>Commune : celle où tu es. Support : celui que tu vois.</li>
     <li>Vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour un unipôle ou une grande façade.</li>
     <li>Photo nette de l’affiche. S’il est vide, fais quand même le relevé : on ne le connaît pas encore.</li>
@@ -198,7 +203,7 @@ function fiche(){
     <h2>Dans SensQuest</h2>
     <ul class="tirets"><li>Commune : <b>${esc(y.c)}</b>.${y.s==='Panneau'?'':` Support : <b>${esc(y.s)}</b>.`}</li>
     ${photos(y).map(t=>`<li>${t}</li>`).join('')}
-    <li>${y.il?'GPS : <b>depuis le trottoir</b>, le plus près possible du panneau.':abribus(y)?'GPS : debout devant l’abribus.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
+    <li>${y.bo?'GPS : <b>depuis le bord de la route</b>, le plus près possible du panneau.':abribus(y)?'GPS : debout devant l’abribus.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
     <li>Dernière question, « Observations libres » : ${etat.copie===y.k?'le code est déjà copié, colle-le':'copie ce code et colle-le'}, même avec un enregistrement vocal.<button class="plaque" id="plaque">${y.k}</button></li>
     <li>Envoie le relevé, reviens ici, touche <b>« Relevé fait »</b>. Le suivant s’ouvre, son code déjà copié.</li></ul></div>`
   $('#gestes').hidden=false
@@ -295,7 +300,7 @@ function liste(){
     <a class="bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>`
   l.scrollTop=0
 }
-const SECU=['Gare-toi <b>du côté du panneau, juste à côté</b>, hors de la route. Moto verrouillée et en vue.','Jamais d’arrêt sur une autoroute, une bretelle ou un pont.','Ne traverse jamais une grande route à pied. Panneau en face : fais le tour à moto.','Recule sur le trottoir, jamais sur la route. Pas de place : prends la photo de plus près.','Endroit dangereux : ne t’arrête pas. Touche <b>« Dangereux »</b> et passe au suivant.']
+const SECU=['Gare-toi <b>juste à côté du panneau</b>, au bord. Moto verrouillée et en vue.','En ville, panneau juste en face : traverse quand la rue est libre, sans faire le tour.','Autoroute, bretelle, voie rapide : arrive dans le sens du panneau et arrête-toi sur le bord, de son côté. <b>Ne la traverse jamais à pied.</b>','Sur une voie rapide, fais la vue d’ensemble à un premier arrêt, puis avance la moto jusqu’au panneau.','Ailleurs, recule sur le trottoir, jamais sur la route. Pas de place : prends la photo de plus près.']
 const CONSIGNES=[...SECU,'Touche « Y aller » : Google Maps reçoit neuf arrêts à la fois, dans l’ordre. Garde cet ordre.','Ouvre SensQuest seulement une fois devant le panneau.','Recule pour la vue d’ensemble, puis reviens prendre l’affiche de près.','Prends la position GPS debout devant le panneau, jamais depuis l’endroit où tu as reculé.','Colle le code dans « Observations libres », la dernière question.','Relevé envoyé : touche « Relevé fait ». Panneau entièrement vide : touche « Vide, je continue », sans questionnaire ni photo.','En ville, si tu peux te garer sans danger, relève aussi l’abribus ou le petit panneau qui n’a ni numéro ni point gris : touche « Nouveau panneau ».','Pas de réseau, un appel, le téléphone éteint : ton avancement reste enregistré. Rouvre la page, elle reprend où tu étais.','Arrête toujours la moto avant de toucher le téléphone.']
 const fermer=()=>{$('#liste').hidden=true;$('#menu').setAttribute('aria-expanded','false')}
 let ou,suivi
