@@ -245,7 +245,8 @@ function dessin(cadre){
     L.marker([y.la,y.lo],{keyboard:false,zIndexOffset:ici?1000:s||i<vu?-100:0,icon:L.divIcon({className:'n'+(ici?' ici':s?' ok':i<vu?' avant':''),html:duo?`${i+1}-${n+1}`:i+1,iconSize:ici?[38,38]:[duo?42:22,22]})}).on('click',()=>aller(i)).addTo(couche)})
   const y=P[vu];vus(y.con);if(y.q)L.circleMarker([y.q[0],y.q[1]],{radius:9,color:'#000',weight:2,dashArray:'3 4',fillColor:'#fff',fillOpacity:.8}).addTo(couche)
   if(cadre==='tout')carte.fitBounds(P.map(p=>[p.la,p.lo]),{padding:[24,24],animate:false})
-  else if(cadre!==false)carte.fitBounds(vu?[[y.la,y.lo],...y.g]:[[y.la,y.lo]],{padding:[44,44],maxZoom:17,animate:false})
+  // Le panneau où l'agent va reste toujours entre le bouton du haut et ceux du bas.
+  else if(cadre!==false){carte.fitBounds(vu?[[y.la,y.lo],...y.g]:[[y.la,y.lo]],{paddingTopLeft:[44,40],paddingBottomRight:[44,70],maxZoom:17,animate:false});carte.panInside([y.la,y.lo],{paddingTopLeft:[24,74],paddingBottomRight:[24,84],animate:false})}
 }
 function aller(i){enRat=false;vu=Math.max(0,Math.min(P.length-1,i));haut();fiche();dessin()}
 // Parcourir la sortie sans rien valider : flèches du clavier, ou le doigt sur le ruban.
