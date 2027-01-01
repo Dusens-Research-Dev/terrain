@@ -45,7 +45,7 @@ dl{display:grid;grid-template-columns:104px 1fr;column-gap:14px}dt,dd{padding:9p
 .plaque{margin-top:8px;font-size:22px;font-weight:800;font-stretch:88%;letter-spacing:.02em;border-width:3px;padding:8px 14px}
 #gestes{border-top:2px solid #000;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff}
 .trois{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.trois>*{min-height:58px;padding:6px;line-height:1.15}.trois:not(:has(.plein))>*{border-color:var(--trait)}
-.deux{display:grid;grid-template-columns:3fr 2fr;gap:8px;margin-top:8px}.deux button{border-color:var(--trait);min-height:46px;padding:6px;font-weight:500}
+.deux{display:grid;grid-template-columns:3fr 2fr 2fr;gap:8px;margin-top:8px}.deux button{border-color:var(--trait);min-height:46px;padding:6px;font-weight:500}
 .n{display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #000;font:700 11px/1 Archivo,sans-serif;color:#000}.n.ok{background:#a9a59c;border-color:#fff;color:#fff}.n.avant{border-color:#a9a59c;color:#5d5a54}.n{border-radius:19px}.fleche svg{display:block;width:18px;fill:#000;stroke:#fff;stroke-width:1.5}.n.ici{background:#000;color:#fff;border:3px solid #fff;box-shadow:0 0 0 4px var(--orange);font-size:17px;font-weight:800}
 .n.vu{background:var(--orange);font-size:15px}
 .moi{border-radius:50%;background:var(--orange);border:4px solid #000;box-shadow:0 0 0 3px #fff}

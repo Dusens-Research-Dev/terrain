@@ -6,7 +6,7 @@ const heure=t=>{const d=new Date(t);return`${d.getHours()} h ${String(d.getMin
 const metres=m=>m<1000?`${Math.round(m/10)*10||10} m`:`${(m/1000).toFixed(1).replace('.',',')} km`
 // Écart au temps prévu. Moins de cinq minutes : on ne le compte pas.
 const ecart=(reel,prevu)=>{const d=Math.round(prevu-reel);return Math.abs(d)<5?'dans le temps prévu':`${duree(Math.abs(d))} ${d>0?'plus vite que':'de plus que'} prévu`}
-const LIBRE=d=>Math.max(0,270-d.min) // minutes qui devraient rester pour le ratissage, sortie de 4 h 30 au plus
+const MAX=240 // 4 h au plus, retour compris (1er janvier)
 const PAUSE=45,COUP=.5 // minutes : au-delà, l'arrêt compte comme une pause ; coup d'œil sur un panneau vide
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}

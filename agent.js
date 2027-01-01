@@ -2,12 +2,12 @@ let D,A,etat,jour,P,vu,carte,couche,fond,point,enRat=false // enRat : la boucle 
 // L'avancement est rangé par code de panneau (une nouvelle version de la page ne l'efface pas) et gardé à trois endroits
 // à chaque geste : mémoire du navigateur, base du navigateur, adresse de la page. Un seul suffit pour tout retrouver.
 const cle=()=>'terrain-etat-'+A.id
-const SIGNES={fait:1,vide:2,introuvable:3},NOMS=[,'fait','vide','introuvable'];let CODES,SOMME,base
-const resume=()=>SOMME+CODES.reduce((n,k)=>n*4n+BigInt(SIGNES[etat.p[k]?.s]||0),1n).toString(36)
+const SIGNES={fait:1,vide:2,introuvable:3,danger:4},NOMS=[,'fait','vide','introuvable','danger'];let CODES,SOMME,base
+const resume=()=>SOMME+CODES.reduce((n,k)=>n*8n+BigInt(SIGNES[etat.p[k]?.s]||0),1n).toString(36)
 function depuisLien(t){
   if(!t?.startsWith(SOMME)||!/^[0-9a-z]+$/.test(t))return 0
   let n=0n,pris=0;for(const c of t.slice(SOMME.length))n=n*36n+BigInt(parseInt(c,36))
-  for(let i=CODES.length-1;i>=0;i--){const s=NOMS[Number(n%4n)];n/=4n;if(s&&!etat.p[CODES[i]]){etat.p[CODES[i]]={s,t:0};pris++}}
+  for(let i=CODES.length-1;i>=0;i--){const s=NOMS[Number(n%8n)];n/=8n;if(s&&!etat.p[CODES[i]]){etat.p[CODES[i]]={s,t:0};pris++}}
   return pris
 }
 // Début de la mesure (5 signes, jamais affiché : les agents sortent quand ils veulent) puis minute de passage de chaque panneau de la sortie (2 signes) : le bilan porte ainsi les temps réels.
@@ -48,7 +48,7 @@ function trajet(){
 function partir(){if(!etat.debut[jour]&&reste(jour))etat.debut[jour]=minute(Date.now())}
 // Temps réel depuis le départ. Un arrêt de plus de 45 min compte comme une pause : seul le temps prévu du panneau est retenu.
 // Le temps prévu suit ce que l'agent a trouvé : un relevé complet, ou un coup d'œil si le panneau est vide.
-const attendu=y=>y.t+(e(y.k)==='fait'?y.f:e(y.k)==='vide'?COUP:y.a)
+const attendu=y=>y.t+(e(y.k)==='fait'?y.f:e(y.k)==='vide'||e(y.k)==='danger'?COUP:y.a)
 function temps(){
   const d=etat.debut[jour];if(!d)return null
   let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>minute(etat.p[x.k].t)-minute(etat.p[y.k].t))){const t=minute(etat.p[y.k].t),m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?attendu(y):m;prevu+=attendu(y);a=Math.max(a,t)}
@@ -61,10 +61,10 @@ function temps(){
 function montre(){
   const t=temps(),[g,d]=$('#temps').children,m=x=>duree(Math.round(x))
   g.textContent=!t?`Prévu : ${m(D.j[jour].min)}, retour compris`:!reste(jour)?`Durée : ${m(t.reel)}`:t.pause?'En pause':t.reel<1?'En route':`En route depuis ${m(t.reel)}`
-  d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t?`Encore ${duree(t.encore)} environ`:rat()&&LIBRE(D.j[jour])>=10?`Ratissage ensuite : ${duree(LIBRE(D.j[jour]))} environ`:''
+  d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t?`Encore ${duree(t.encore)} environ`:rat()?`Ratissage au retour : ${duree(rat().plus)} de plus`:''
 }
 setInterval(()=>P&&montre(),20000)
-const MOT={fait:'Relevé fait',vide:'Vide',introuvable:'Introuvable'}
+const MOT={fait:'Relevé fait',vide:'Vide',introuvable:'Introuvable',danger:'Dangereux, passé'}
 const abribus=y=>y.s==='Abribus'
 const groupes=()=>{const g=[];P.forEach((y,i)=>{const n=y.c+(y.z&&` (partie ${y.z})`);if(g.at(-1)?.n!==n)g.push({n,l:[]});g.at(-1).l.push(i)});return g}
 
@@ -76,7 +76,7 @@ function photos(y){
   if(y.s.startsWith('Façade'))return['Vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour une grande façade.','Une photo par affiche, 5 au plus.']
   return[`Vue d’ensemble : recule de 30 à 50 m${y.s==='Unipôle'?', jusqu’à 80 m pour un unipôle':''}.`,'Photo nette de l’affiche, en entier. Face vide : photo de l’emplacement.','Face arrière affichée : réponds « Oui » et refais les mêmes photos de ce côté.']
 }
-const REGARDE='Regarde des deux côtés : un panneau sans numéro ni point gris sur la carte est nouveau. Touche « Nouveau panneau ».'
+const REGARDE='En ville seulement : un panneau sans numéro ni point gris sur la carte est nouveau. Touche « Nouveau panneau ».'
 const vusEte=n=>`${n>1?`Aux ${n} endroits marqués`:'À l’endroit marqué'} « ? », un panneau a été vu cet été. S’il est toujours là, touche « Nouveau panneau ».`
 const enumere=l=>l.length>1?`${l.slice(0,-1).join(', ')} et ${l.at(-1)}`:l[0]
 const numeros=l=>(l.length>1?'les n° ':'le n° ')+enumere(l)
@@ -87,21 +87,23 @@ const colles=y=>P.map((x,i)=>[x,i+1]).filter(([x])=>x!==y&&vol([x.la,x.lo],[y.la
 // Ce qui reste toujours à l'écran : seulement ce qui change à cet arrêt, une ligne par consigne.
 function avis(y){
   const t=[],l=colles(y),c=[y,...l.map(x=>x[0])].some(x=>!abribus(x))?l:[]
+  // Sécurité d'abord : ces lignes passent avant toutes les autres.
+  if(y.il)t.push('Ce panneau est au milieu de la route : ne traverse pas. Gare-toi sur le trottoir, prends tes photos et le GPS de là.')
+  else if(y.ga)t.push('Grande route : gare-toi sur le trottoir, du côté du panneau. Ne traverse pas.')
+  if(y.po)t.push('Police, gendarmerie ou caserne tout près : cadre seulement le panneau. Si on te dit d’arrêter, arrête et touche « Dangereux ».')
   if(c.length)t.push(`${c.length+1} supports se touchent ici : celui-ci et ${numeros(c.map(x=>x[1]))}. Un relevé et un code pour chacun.`)
   if(y.x)t.push(`Plusieurs abribus se suivent ici${y.l>=40?`, sur ${metres(y.l)} environ`:''} : un seul relevé, un seul code. Fais-les tous à pied. « Vide » seulement s’ils sont tous vides.`)
   const ici=n=>n===vu+2?`le n° ${n}`:`les n° ${vu+2} à ${n}`
   if(y.n)t.push(y.e<20?`${n1(ici(y.n))} ${y.n===vu+2?'est':'sont'} au même endroit : ne déplace pas la moto.`:`Gare la moto ici : ${ici(y.n)} se ${y.n===vu+2?'fait':'font'} à pied, à ${metres(y.e)} au plus. Verrouille-la et garde-la en vue.`)
-  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.${y.trav?' Traverse au passage piéton.':''}`)+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
+  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.${y.trav?' Petite rue : traverse au passage piéton.':''}`)+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
   const face=abribus(y)?P.map((x,i)=>[x,i+1]).filter(([x])=>x!==y&&abribus(x)&&vol([x.la,x.lo],[y.la,y.lo])<60).map(x=>x[1]):[]
   if(face.length)t.push(face.length>1?`Les abribus ${numeros(face).slice(4)}, sur un autre trottoir ou un autre quai, ont chacun leur code et leur relevé.`:`L’abribus n° ${face[0]}, sur un autre trottoir ou un autre quai, a son propre code et son propre relevé.`)
   const recul=!y.pr||abribus(y)?'':y.s.startsWith('Façade')?'recule juste assez pour voir la façade en entier':'recule de 15 à 20 m, pas plus, et ne cadre que ce panneau'
   if(y.pr&&!c.some(x=>x[1]===y.pr[1]))t.push(`Un autre panneau est à ${metres(y.pr[0])} environ${y.pr[1]?`, le n° ${y.pr[1]}`:''}${recul?` : ${recul}`:''}.`)
   else if(recul)t.push(`Vue d’ensemble : ${recul}.`)
-  if(y.tr)t.push('Il est de l’autre côté de la rue : gare la moto en vue, verrouillée, puis traverse à pied.')
-  if(y.pied)t.push(`Tu peux aussi y aller à pied, il est à ${metres(y.d)}. Moto verrouillée et en vue.`)
-  if(y.cote&&!y.tr)t.push('Il est de l’autre côté de la voie. Fais le tour à moto, ne traverse pas à pied.')
+  if(y.cote)t.push('Il est de l’autre côté de la voie. Fais le tour à moto, ne traverse pas à pied.')
   else if(y.dt&&!y.ap)t.push('Détour normal : sens unique ou voie séparée, il faut tourner plus loin.')
-  if(y.ap)t.push('Ici, suis Google Maps : le vrai chemin est plus long que notre trait.')
+  if(y.ap)t.push('Ici, suis Google Maps : il prend un autre chemin que notre trait.')
   if(y.via)t.push(`Détour voulu, par des rues où aucun de vous trois ne passe. ${REGARDE} Google Maps annonce une étape sans panneau : c’est normal.`)
   else if(y.lg)t.push(`Trajet long. ${REGARDE}`)
   if(y.con)t.push(vusEte(y.con.length))
@@ -110,7 +112,7 @@ function avis(y){
   if(y.av)t.push(`Tu passes devant ${numeros(y.av)} sans t’arrêter : ${y.av.length>1?'prévus':'prévu'} plus loin.`)
   if(y.imp)t.push('Position approximative : cherche jusqu’à 100 m autour du point, des deux côtés de la rue.')
   if(y.dbl)t.push(y.dbl[1]?`Peut-être le même panneau que ${y.dbl[0]}, le n° ${y.dbl[1]}. S’il n’y en a qu’un sur place, touche « Introuvable » pour celui-ci.`:`Peut-être le même panneau que ${y.dbl[0]}, prévu dans une autre sortie. Fais ton relevé normalement.`)
-  if(!abribus(y))t.push('GPS : reviens devant le panneau.')
+  if(!abribus(y)&&!y.il)t.push('GPS : reviens devant le panneau.')
   return t
 }
 // Les consignes qui valent pour tous les panneaux se replient : la carte prend la place. Le choix est gardé d'un arrêt à l'autre.
@@ -139,7 +141,8 @@ function ficheNeuf(){
   $('#fiche').innerHTML=`<div class="tete"><span class="borne">+</span><div><h1>Nouveau panneau</h1><p>Trouvé sur ton chemin</p></div></div>
     <p class="avis">S’il a déjà un numéro ou un point gris sur la carte, il est prévu : touche « Annuler ».</p>
     <h2>Dans SensQuest</h2>
-    <ul class="tirets"><li>Commune : celle où tu es. Support : celui que tu vois.</li>
+    <ul class="tirets"><li>Jamais sur une autoroute, une bretelle ou un pont : touche « Annuler ».</li>
+    <li>Commune : celle où tu es. Support : celui que tu vois.</li>
     <li>Vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour un unipôle ou une grande façade.</li>
     <li>Photo nette de l’affiche. S’il est vide, fais quand même le relevé : on ne le connaît pas encore.</li>
     <li>GPS : debout devant le panneau.</li>
@@ -148,24 +151,26 @@ function ficheNeuf(){
   $('#gestes').innerHTML=`<div class="trois"><button data-n="annuler">Annuler</button><button data-n="copier" class="${y?'':'plein'}">${y?'Code copié':'Copier le code'}</button><button data-n="fait" class="${y?'plein':''}">Relevé fait</button></div>`
   $('#fiche').scrollTop=0
 }
-// Boucle proposée après le dernier panneau, dans des rues où aucune sortie ne passe. Elle n'est mise en avant que si la sortie reste sous 4 h 30, retour compris.
+// Après le dernier panneau, l'agent rentre par des rues où aucune sortie ne passe. Proposé en premier seulement si la sortie reste sous 4 h, retour compris.
 const rat=()=>D.j[jour].rat
 const zone=()=>`${rat().com}, ${metres(rat().km*1000)}, environ ${duree(rat().min)}`
 const retour=()=>D.j[jour].min-P.reduce((s,y)=>s+y.t+y.a,0)
-const tient=()=>rat()&&!etat.r?.[jour]?.t&&(temps()?.reel??0)+retour()+rat().plus<=270
+const tient=()=>rat()&&!etat.r?.[jour]?.t&&(temps()?.reel??0)+retour()+rat().plus<=MAX+5
 function montrerRat(){enRat=true;fermer();fiche();dessin()}
 function finRat(){(etat.r??={})[jour]={d:etat.r?.[jour]?.d||Date.now(),t:Date.now()};garder();const i=P.findIndex(y=>!e(y.k));if(i<0)etat.revoir=false;aller(i<0?vu:i);dire('Ratissage fini')}
 function ficheRat(){
   const r=rat(),x=etat.r?.[jour]
-  $('#fiche').innerHTML=`<div class="tete"><span class="borne">?</span><div><h1>Ratissage</h1><p>${esc(r.com)}, après le dernier panneau</p></div>
+  $('#fiche').innerHTML=`<div class="tete"><span class="borne">?</span><div><h1>Ratissage</h1><p>${esc(r.com)}, puis chez toi</p></div>
     <div class="pas"><button data-r="retour" aria-label="Dernier panneau"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><button disabled aria-label="Panneau suivant"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
-    <div class="ligne"><p class="route">${metres(r.km*1000)}, environ ${duree(r.min)}. Avec cette boucle, la sortie dure environ ${duree(D.j[jour].min+r.plus)}, retour compris.</p>${bouton()}</div>
-    ${x?.t?'<p class="deja">Ratissage fini.</p>':'<p class="avis">À faire seulement s’il te reste du temps.</p>'}
+    <div class="ligne"><p class="route">${metres(r.km*1000)}, environ ${duree(r.min)}, puis environ ${duree(r.ret)} jusqu’à chez toi. Sortie entière : environ ${duree(D.j[jour].min+r.plus)}.</p>${bouton()}</div>
+    ${x?.t?'<p class="deja">Ratissage fini.</p>':'<p class="avis">Tu rentres par des rues où personne n’est encore passé. Si tu es fatigué ou en retard, rentre directement.</p>'}
     ${r.con.length?`<p class="avis">${vusEte(r.con.length)}</p>`:''}
     <div id="consignes"${ouvert()?'':' hidden'}><h2>Comment faire</h2>
-    <ul class="tirets"><li>Suis Google Maps : il passe par les rues du trait orange. Ses étapes sans panneau sont normales.</li>
-    <li>Roule doucement, regarde des deux côtés. Un panneau sans numéro ni point gris sur la carte est nouveau.</li>
-    <li>Gare la moto, touche « Nouveau panneau » et fais le relevé, même s’il est vide.</li></ul></div>`
+    <ul class="tirets"><li>Suis Google Maps : ses étapes sans panneau sont normales.</li>
+    <li><b>Trait orange</b> : roule doucement et regarde.</li>${r.vr?.length?'\n    <li><b>Trait noir</b> : voie rapide. Roule, ne cherche pas, ne t’arrête pas.</li>':''}
+    <li>Un panneau sans numéro ni point gris sur la carte est nouveau.</li>
+    <li>Gare-toi à côté, sans danger, touche « Nouveau panneau » et fais le relevé, même s’il est vide. Compte 6 minutes.</li>
+    <li>Après la dernière étape, rentre chez toi et touche « Ratissage fini ».</li></ul></div>`
   $('#gestes').hidden=false
   $('#gestes').innerHTML=`<div class="trois"><a class="bouton ${x?'':'plein'}" data-r="aller" target="_blank" rel="noopener" href="${lien(...r.pts.at(-1),r.pts.slice(0,-1))}">Ratisser</a><button id="nouveau2">Nouveau panneau</button><button data-r="fini" class="${x&&!x.t?'plein':''}">Ratissage fini</button></div>`
   $('#fiche').scrollTop=0
@@ -189,28 +194,29 @@ function fiche(){
     ${y.ou?`<p class="ou">${esc(y.ou.replace(/00\d{3}/g,c=>{const i=P.findIndex(x=>x.k.endsWith(c));return i<0?`code ${c}`:`n° ${i+1}`}))}</p>`:''}
     ${tirets(avis(y))}
     ${y.q?ailleurs(y):''}
-    <div id="consignes"${ouvert()?'':' hidden'}><h2>Dans SensQuest</h2>
+    <div id="consignes"${ouvert()?'':' hidden'}><h2>Ta sécurité d’abord</h2><ul class="tirets">${SECU.map(t=>`<li>${t}</li>`).join('')}</ul>
+    <h2>Dans SensQuest</h2>
     <ul class="tirets"><li>Commune : <b>${esc(y.c)}</b>.${y.s==='Panneau'?'':` Support : <b>${esc(y.s)}</b>.`}</li>
     ${photos(y).map(t=>`<li>${t}</li>`).join('')}
-    <li>${abribus(y)?'GPS : debout devant l’abribus.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
+    <li>${y.il?'GPS : <b>depuis le trottoir</b>, le plus près possible du panneau.':abribus(y)?'GPS : debout devant l’abribus.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
     <li>Dernière question, « Observations libres » : ${etat.copie===y.k?'le code est déjà copié, colle-le':'copie ce code et colle-le'}, même avec un enregistrement vocal.<button class="plaque" id="plaque">${y.k}</button></li>
     <li>Envoie le relevé, reviens ici, touche <b>« Relevé fait »</b>. Le suivant s’ouvre, son code déjà copié.</li></ul></div>`
   $('#gestes').hidden=false
   const tr=trajet(),plein=i=>!s&&i===et?'plein':''
   $('#gestes').innerHTML=`<div class="trois"><a class="bouton ${plein(0)}" data-g="0" target="_blank" rel="noopener" href="${tr.url}"><span>Y aller<small>${tr.fin>vu+1?`n° ${vu+1} à ${tr.fin}`:`n° ${vu+1}`}</small></span></a>${[etat.copie===y.k?'Code copié':'Copier le code','Relevé fait'].map((t,i)=>`<button data-g="${i+1}" class="${plein(i+1)}">${t}</button>`).join('')}</div>
-    <div class="deux"><button data-m="vide">Vide, je continue</button><button data-m="introuvable">${etat.cherche===y.k?'Oui, introuvable':'Introuvable'}</button></div>`
+    <div class="deux"><button data-m="vide">Vide, je continue</button><button data-m="introuvable">${etat.cherche===y.k?'Oui, introuvable':'Introuvable'}</button><button data-m="danger">Dangereux</button></div>`
   f.scrollTop=0;distance()
 }
 function texteBilan(){
   const h=temps(),l=s=>P.filter(y=>e(y.k)===s),c=x=>x.length?` (${x.map(y=>y.k).join(', ')})`:'',r=P.filter(y=>!e(y.k))
-  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Temps réel : ${duree(Math.round(h.reel))}, prévu pour ces relevés : ${duree(Math.round(h.prevu))} (${ecart(h.reel,h.prevu)})\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${neufs().length?`\nNouveaux panneaux : ${neufs().length}${c(neufs())}`:''}${etat.r?.[jour]?.t?`\nRatissage fait : ${rat()?.com}, ${duree(Math.max(1,Math.round((etat.r[jour].t-etat.r[jour].d)/6e4)))}`:''}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
+  return`Bilan de la sortie ${jour}, ${A.nom}\n${h?`Temps réel : ${duree(Math.round(h.reel))}, prévu pour ces relevés : ${duree(Math.round(h.prevu))} (${ecart(h.reel,h.prevu)})\n`:''}Relevés faits : ${l('fait').length} sur ${P.length}\nVides : ${l('vide').length}${c(l('vide'))}\nIntrouvables : ${l('introuvable').length}${c(l('introuvable'))}${l('danger').length?`\nDangereux, passés : ${l('danger').length}${c(l('danger'))}`:''}${neufs().length?`\nNouveaux panneaux : ${neufs().length}${c(neufs())}`:''}${etat.r?.[jour]?.t?`\nRatissage fait : ${rat()?.com}, ${duree(Math.max(1,Math.round((etat.r[jour].t-etat.r[jour].d)/6e4)))}`:''}${r.length?`\nRestent à faire : ${r.length}`:''}\nReprendre ici : ${adresse()}`
 }
 function bilan(){
   const h=temps(),suite=Object.keys(D.j).find(j=>reste(j)),n=(s,mot)=>{const c=P.filter(y=>e(y.k)===s).length;return`${c} ${c<2?mot:mot.replace(/(\S+)/g,'$1s')}`}
   $('#gestes').hidden=true
-  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}${neufs().length?`, ${neufs().length} ${neufs().length>1?'nouveaux':'nouveau'}`:''}.${h?` Temps réel : ${duree(Math.round(h.reel))}, prévu pour ces relevés : ${duree(Math.round(h.prevu))}, soit ${ecart(h.reel,h.prevu)}.`:''}</p>
-    ${tient()?`<p class="avis">Il te reste environ ${duree(Math.max(5,5*Math.floor((270-(temps()?.reel??0)-retour())/5)))} avant de rentrer : fais une boucle de ratissage à ${esc(zone())}.</p><button class="plein bloc" data-r="voir">Voir le ratissage</button>`:''}
-    <p class="avis">Sur le chemin du retour aussi, regarde des deux côtés. Un panneau sans numéro ni point gris est nouveau : si tu peux te garer sans danger, touche « Nouveau panneau ».</p>
+  $('#fiche').innerHTML=`<h1 class="fini">Sortie ${jour} terminée</h1><p class="route">${n('fait','relevé fait')}, ${n('vide','vide')}, ${n('introuvable','introuvable')}${P.some(y=>e(y.k)==='danger')?`, ${P.filter(y=>e(y.k)==='danger').length} passé pour danger`:''}${neufs().length?`, ${neufs().length} ${neufs().length>1?'nouveaux':'nouveau'}`:''}.${h?` Temps réel : ${duree(Math.round(h.reel))}, prévu pour ces relevés : ${duree(Math.round(h.prevu))}, soit ${ecart(h.reel,h.prevu)}.`:''}</p>
+    ${tient()?`<p class="avis">Rentre par des rues où personne n’est encore passé : ${esc(zone())}. Cela ajoute environ ${duree(rat().plus)}.</p><button class="plein bloc" data-r="voir">Voir le ratissage</button>`:''}
+    <p class="avis">Un panneau sans numéro ni point gris est nouveau. En ville, et si tu peux te garer sans danger, touche « Nouveau panneau ».</p>
     <a class="${tient()?'':'plein '}bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>
     <button class="bloc" id="copieBilan">Copier le bilan</button><button class="bloc" id="revoir">Revoir les panneaux</button>${suite?`<button class="bloc" data-j="${suite}">Passer à la sortie ${suite}</button>`:''}`
 }
@@ -233,7 +239,7 @@ function dessin(cadre){
   const vus=l=>l?.forEach(p=>L.marker(p,{interactive:false,keyboard:false,zIndexOffset:500,icon:L.divIcon({className:'n vu',html:'?',iconSize:[24,24]})}).addTo(couche))
   if(enRat){
     P.forEach((y,i)=>L.marker([y.la,y.lo],{keyboard:false,interactive:false,icon:L.divIcon({className:'n avant',html:i+1,iconSize:[22,22]})}).addTo(couche))
-    const g=rat().g;trait(g,{color:'#000',weight:10});trait(g,{color:'#ff6a2b',weight:6});fleches({g},24);vus(rat().con)
+    const g=rat().g;trait(g,{color:'#000',weight:10});trait(g,{color:'#ff6a2b',weight:6});rat().vr?.forEach(t=>trait(t,{color:'#000',weight:7}));fleches({g},24);vus(rat().con)
     if(cadre!==false)carte.fitBounds(g,{padding:[30,30],animate:false});return
   }
   // Trois traits : gris pour ce qui est derrière, noir fin pour la suite, orange avec des flèches pour le trajet du moment.
@@ -284,12 +290,13 @@ function liste(){
   l.innerHTML=`<div class="barre"><h1>${esc(A.nom)}</h1><button id="fermer">Fermer</button></div>
     <div class="sorties">${Object.entries(D.j).map(([j,d])=>`<button data-j="${j}" ${j===jour?'aria-current="true"':''}><b>Sortie ${j}</b><span>${reste(j)?`${d.p.length-reste(j)} sur ${d.p.length}`:'Terminée'}</span><span>${duree(d.min)} en tout</span></button>`).join('')}</div>
     ${groupes().map(g=>`<h2>${esc(g.n)}</h2><ol>${g.l.map(i=>{const y=P[i],s=e(y.k);return`<li><button data-i="${i}" class="${s?'ok':''}"><span class="num">${i+1}</span><span>${esc(y.s)}${y.b?`, près de ${esc(y.b[0])}`:''}<small>${s?MOT[s]:y.k}</small></span></button></li>`}).join('')}</ol>`).join('')}
-    ${rat()?`<h2>Après le dernier panneau</h2>${LIBRE(D.j[jour])>=10?`<p>Il devrait te rester ${duree(LIBRE(D.j[jour]))} environ pour le ratissage.</p>`:''}<button class="bloc" data-r="voir">Ratissage : ${esc(zone())}</button>`:''}
+    ${rat()?`<h2>Après le dernier panneau</h2><p>Le retour par des rues nouvelles ajoute environ ${duree(rat().plus)}. Sortie entière : environ ${duree(D.j[jour].min+rat().plus)}.</p><button class="bloc" data-r="voir">Ratissage : ${esc(zone())}</button>`:''}
     <h2>Les consignes</h2><ol class="consignes">${CONSIGNES.map(t=>`<li>${t}</li>`).join('')}</ol>
     <a class="bloc" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteBilan())}">Envoyer le bilan par WhatsApp</a>`
   l.scrollTop=0
 }
-const CONSIGNES=['Touche « Y aller » : Google Maps reçoit neuf arrêts à la fois, dans l’ordre. Garde cet ordre.','Ouvre SensQuest seulement une fois devant le panneau.','Recule pour la vue d’ensemble, puis reviens prendre l’affiche de près.','Prends la position GPS debout devant le panneau, jamais depuis l’endroit où tu as reculé.','Colle le code dans « Observations libres », la dernière question.','Relevé envoyé : touche « Relevé fait ». Panneau entièrement vide : touche « Vide, je continue », sans questionnaire ni photo.','Entre deux panneaux, regarde des deux côtés. En ville, si tu peux te garer, relève aussi l’abribus ou le petit panneau qui n’a ni numéro ni point gris : touche « Nouveau panneau ».','Pas de réseau, un appel, le téléphone éteint : ton avancement reste enregistré. Rouvre la page, elle reprend où tu étais.','Arrête toujours la moto avant de toucher le téléphone, et gare-la hors de la voie.']
+const SECU=['Gare-toi <b>du côté du panneau, juste à côté</b>, hors de la route. Moto verrouillée et en vue.','Jamais d’arrêt sur une autoroute, une bretelle ou un pont.','Ne traverse jamais une grande route à pied. Panneau en face : fais le tour à moto.','Recule sur le trottoir, jamais sur la route. Pas de place : prends la photo de plus près.','Endroit dangereux : ne t’arrête pas. Touche <b>« Dangereux »</b> et passe au suivant.']
+const CONSIGNES=[...SECU,'Touche « Y aller » : Google Maps reçoit neuf arrêts à la fois, dans l’ordre. Garde cet ordre.','Ouvre SensQuest seulement une fois devant le panneau.','Recule pour la vue d’ensemble, puis reviens prendre l’affiche de près.','Prends la position GPS debout devant le panneau, jamais depuis l’endroit où tu as reculé.','Colle le code dans « Observations libres », la dernière question.','Relevé envoyé : touche « Relevé fait ». Panneau entièrement vide : touche « Vide, je continue », sans questionnaire ni photo.','En ville, si tu peux te garer sans danger, relève aussi l’abribus ou le petit panneau qui n’a ni numéro ni point gris : touche « Nouveau panneau ».','Pas de réseau, un appel, le téléphone éteint : ton avancement reste enregistré. Rouvre la page, elle reprend où tu étais.','Arrête toujours la moto avant de toucher le téléphone.']
 const fermer=()=>{$('#liste').hidden=true;$('#menu').setAttribute('aria-expanded','false')}
 let ou,suivi
 function distance(){const x=$('#loin');if(x&&ou)x.textContent=`. Tu es à ${metres(carte.distance(ou,[P[vu].la,P[vu].lo]))}.`}
