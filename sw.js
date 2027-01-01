@@ -1,6 +1,6 @@
 // Réseau d'abord ; la copie du téléphone sert quand le réseau manque ou traîne plus de 3 secondes ; les fichiers suivants viennent alors tout de suite de la copie.
 let lent=0
-const C='terrain-24',F=['./','equipe.html','style.css','commun.js','agent.js','equipe.js','leaflet.js','leaflet.css','archivo.woff2']
+const C='terrain-25',F=['./','equipe.html','style.css','commun.js','agent.js','equipe.js','leaflet.js','leaflet.css','archivo.woff2']
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))})
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

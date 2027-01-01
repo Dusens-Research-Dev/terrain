@@ -46,7 +46,7 @@ const quand=t=>{const d=new Date(t);return`${d.toDateString()===new Date().toDat
 function rythme(s){
   const l=s.f.map((t,i)=>({t,i})).filter(x=>x.t).sort((x,y)=>x.t-y.t);let reel=0,prevu=0
   for(let n=1;n<l.length;n++){const de=l[n-1].i,i=l[n].i,y=s.p[i];let q=y.t+y.f;for(let z=de+1;z<i;z++)if(!s.f[z])q+=s.p[z].t+COUP
-    const m=(l[n].t-l[n-1].t)/6e4;reel+=m>PAUSE?q:m;prevu+=q}
+    const m=(l[n].t-l[n-1].t)/6e4;reel+=m>PAUSE+q?q:m;prevu+=q}
   return l.length<3?'':`Du premier au dernier relevé : ${duree(Math.round(reel))}, prévu ${duree(Math.round(prevu))}, soit <b>${ecart(reel,prevu)}</b>.`
 }
 function avancement(){

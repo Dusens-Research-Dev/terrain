@@ -7,7 +7,7 @@ const metres=m=>m<1000?`${Math.round(m/10)*10||10} m`:`${(m/1000).toFixed(1).rep
 // Écart au temps prévu. Moins de cinq minutes : on ne le compte pas.
 const ecart=(reel,prevu)=>{const d=Math.round(prevu-reel);return Math.abs(d)<5?'dans le temps prévu':`${duree(Math.abs(d))} ${d>0?'plus vite que':'de plus que'} prévu`}
 const MAX=240 // 4 h au plus, retour compris (1er janvier)
-const PAUSE=45,COUP=.5 // minutes : au-delà, l'arrêt compte comme une pause ; coup d'œil sur un panneau vide
+const PAUSE=45,COUP=.5 // minutes : au-delà du temps prévu pour un panneau, l'arrêt compte comme une pause ; coup d'œil sur un panneau vide
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 const ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 const tuiles=c=>{L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(c);c.attributionControl.setPrefix('')}

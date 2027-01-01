@@ -46,15 +46,15 @@ function trajet(){
   return{k,fin:P.findIndex(y=>y.k===k.at(-1))+1,url:lien(...l.at(-1),l.slice(0,-1))}
 }
 function partir(){if(!etat.debut[jour]&&reste(jour))etat.debut[jour]=minute(Date.now())}
-// Temps réel depuis le départ. Un arrêt de plus de 45 min compte comme une pause : seul le temps prévu du panneau est retenu.
+// Temps réel depuis le départ. 45 min de plus que prévu pour un panneau comptent comme une pause : seul son temps prévu est retenu.
 // Le temps prévu suit ce que l'agent a trouvé : un relevé complet, ou un coup d'œil si le panneau est vide.
 const attendu=y=>y.t+(e(y.k)==='fait'?y.f:e(y.k)==='vide'||e(y.k)==='danger'?COUP:y.a)
 function temps(){
   const d=etat.debut[jour];if(!d)return null
-  let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>minute(etat.p[x.k].t)-minute(etat.p[y.k].t))){const t=minute(etat.p[y.k].t),m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE?attendu(y):m;prevu+=attendu(y);a=Math.max(a,t)}
-  const r=P.filter(y=>!e(y.k)).reduce((s,y)=>s+y.t+y.a,0),m=(Date.now()-a)/6e4,pause=r>0&&m>PAUSE,cours=r&&!pause?m:0
+  let a=d,reel=0,prevu=0;for(const y of P.filter(y=>etat.p[y.k]?.t).sort((x,y)=>minute(etat.p[x.k].t)-minute(etat.p[y.k].t))){const t=minute(etat.p[y.k].t),m=Math.max(0,(t-a)/6e4);reel+=m>PAUSE+y.t+y.a?attendu(y):m;prevu+=attendu(y);a=Math.max(a,t)}
   // Bloqué à un panneau, l'agent ne gagne pas de temps sur les suivants : on ne retire que la durée prévue de celui-ci.
   const y=e(P[vu].k)?P.find(y=>!e(y.k)):P[vu],ici=y?y.t+y.a:0
+  const r=P.filter(y=>!e(y.k)).reduce((s,y)=>s+y.t+y.a,0),m=(Date.now()-a)/6e4,pause=r>0&&m>PAUSE+ici,cours=r&&!pause?m:0
   // La suite est prévue à l'allure réelle de l'agent, corrigée peu à peu pour ne pas sauter au premier panneau.
   const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));
   // Retard sur la sortie prévue : le temps passé, moins celui qui était prévu pour les panneaux déjà vus et pour celui en cours.
