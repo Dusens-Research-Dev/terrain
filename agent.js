@@ -89,13 +89,13 @@ function avis(y){
   const t=[],l=colles(y),c=[y,...l.map(x=>x[0])].some(x=>!abribus(x))?l:[]
   // Sécurité d'abord : ces lignes passent avant toutes les autres.
   if(y.il)t.push('Ce panneau est au milieu de la route : ne traverse pas. Gare-toi sur le trottoir, prends tes photos et le GPS de là.')
-  else if(y.ga)t.push('Grande route : gare-toi sur le trottoir, du côté du panneau. Ne traverse pas.')
+  else if(y.ga)t.push('Grande route : gare-toi sur le trottoir, du côté du panneau. Ne traverse pas, recule sur ce même trottoir.')
   if(y.po)t.push('Police, gendarmerie ou caserne tout près : cadre seulement le panneau. Si on te dit d’arrêter, arrête et touche « Dangereux ».')
   if(c.length)t.push(`${c.length+1} supports se touchent ici : celui-ci et ${numeros(c.map(x=>x[1]))}. Un relevé et un code pour chacun.`)
   if(y.x)t.push(`Plusieurs abribus se suivent ici${y.l>=40?`, sur ${metres(y.l)} environ`:''} : un seul relevé, un seul code. Fais-les tous à pied. « Vide » seulement s’ils sont tous vides.`)
   const ici=n=>n===vu+2?`le n° ${n}`:`les n° ${vu+2} à ${n}`
   if(y.n)t.push(y.e<20?`${n1(ici(y.n))} ${y.n===vu+2?'est':'sont'} au même endroit : ne déplace pas la moto.`:`Gare la moto ici : ${ici(y.n)} se ${y.n===vu+2?'fait':'font'} à pied, à ${metres(y.e)} au plus. Verrouille-la et garde-la en vue.`)
-  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.${y.trav?' Petite rue : traverse au passage piéton.':''}`)+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
+  if(y.w)t.push((y.e<20?`Il est au même endroit que le n° ${y.w}, la moto reste où elle est.`:`Vas-y à pied, la moto reste au n° ${y.w}. Si tu ne peux pas la garder en vue, déplace-la.`)+(y.trav?' Traverse au passage piéton.':'')+(P[vu+1]?.w===y.w?'':' Reviens ensuite à la moto.'))
   const face=abribus(y)?P.map((x,i)=>[x,i+1]).filter(([x])=>x!==y&&abribus(x)&&vol([x.la,x.lo],[y.la,y.lo])<60).map(x=>x[1]):[]
   if(face.length)t.push(face.length>1?`Les abribus ${numeros(face).slice(4)}, sur un autre trottoir ou un autre quai, ont chacun leur code et leur relevé.`:`L’abribus n° ${face[0]}, sur un autre trottoir ou un autre quai, a son propre code et son propre relevé.`)
   const recul=!y.pr||abribus(y)?'':y.s.startsWith('Façade')?'recule juste assez pour voir la façade en entier':'recule de 15 à 20 m, pas plus, et ne cadre que ce panneau'
