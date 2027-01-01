@@ -56,11 +56,15 @@ function temps(){
   // Bloqué à un panneau, l'agent ne gagne pas de temps sur les suivants : on ne retire que la durée prévue de celui-ci.
   const y=e(P[vu].k)?P.find(y=>!e(y.k)):P[vu],ici=y?y.t+y.a:0
   // La suite est prévue à l'allure réelle de l'agent, corrigée peu à peu pour ne pas sauter au premier panneau.
-  const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));return{d,a,reel:reel+cours,prevu,pause,encore:Math.max(5,Math.round((r*allure-Math.min(cours,ici*allure))/5)*5)}
+  const allure=Math.max(.6,Math.min(1.8,(reel+30)/(prevu+30)));
+  // Retard sur la sortie prévue : le temps passé, moins celui qui était prévu pour les panneaux déjà vus et pour celui en cours.
+  const retard=reel+Math.max(0,cours-ici)-P.filter(y=>e(y.k)).reduce((s,y)=>s+y.t+y.a,0)
+  return{d,a,reel:reel+cours,prevu,pause,retard,encore:Math.max(5,Math.round((r*allure-Math.min(cours,ici*allure))/5)*5)}
 }
 function montre(){
   const t=temps(),[g,d]=$('#temps').children,m=x=>duree(Math.round(x))
   g.textContent=!t?`Prévu : ${m(D.j[jour].min)}, retour compris`:!reste(jour)?`Durée : ${m(t.reel)}`:t.pause?'En pause':t.reel<1?'En route':`En route depuis ${m(t.reel)}`
+  const b=$('#rythme'),tard=t?Math.round(t.retard/5)*5:0;b.hidden=!t||t.pause||!reste(jour)||!P.some(y=>e(y.k));b.className=tard>=10?'tard':'';b.textContent=tard>=10?`${duree(tard)} de retard`:'Dans les temps'
   d.textContent=t&&!reste(jour)?`Prévu : ${m(t.prevu)}`:t?`Encore ${duree(t.encore)} environ`:rat()?`Ratissage au retour : ${duree(rat().plus)} de plus`:''
 }
 setInterval(()=>P&&montre(),20000)
@@ -150,7 +154,7 @@ function ficheNeuf(){
     <li>Commune : celle où tu es. Support : celui que tu vois.</li>
     <li>Vue d’ensemble : recule de 30 à 50 m, jusqu’à 80 m pour un unipôle ou une grande façade.</li>
     <li>Photo nette de l’affiche. S’il est vide, fais quand même le relevé : on ne le connaît pas encore.</li>
-    <li>GPS : debout devant le panneau.</li>
+    <li>GPS : devant le panneau, le plus près possible. Tu peux rester sur ta moto.</li>
     <li>Dernière question, « Observations libres » : ${y?'le code est déjà copié, colle-le':'copie ce code et colle-le'}.<button class="plaque" data-n="copier">${etat.nouveau}</button></li></ul>`
   $('#gestes').hidden=false
   $('#gestes').innerHTML=`<div class="trois"><button data-n="annuler">Annuler</button><button data-n="copier" class="${y?'':'plein'}">${y?'Code copié':'Copier le code'}</button><button data-n="fait" class="${y?'plein':''}">Relevé fait</button></div>`
@@ -203,7 +207,7 @@ function fiche(){
     <h2>Dans SensQuest</h2>
     <ul class="tirets"><li>Commune : <b>${esc(y.c)}</b>.${y.s==='Panneau'?'':` Support : <b>${esc(y.s)}</b>.`}</li>
     ${photos(y).map(t=>`<li>${t}</li>`).join('')}
-    <li>${y.bo?'GPS : <b>depuis le bord de la route</b>, le plus près possible du panneau.':abribus(y)?'GPS : debout devant l’abribus.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
+    <li>${y.bo?'GPS : <b>depuis le bord de la route</b>, le plus près possible du panneau.':abribus(y)?'GPS : devant l’abribus, le plus près possible.':'GPS : <b>reviens devant le panneau</b>, jamais là où tu as reculé.'}</li>
     <li>Dernière question, « Observations libres » : ${etat.copie===y.k?'le code est déjà copié, colle-le':'copie ce code et colle-le'}, même avec un enregistrement vocal.<button class="plaque" id="plaque">${y.k}</button></li>
     <li>Envoie le relevé, reviens ici, touche <b>« Relevé fait »</b>. Le suivant s’ouvre, son code déjà copié.</li></ul></div>`
   $('#gestes').hidden=false
@@ -301,7 +305,7 @@ function liste(){
   l.scrollTop=0
 }
 const SECU=['Gare-toi <b>juste à côté du panneau</b>, au bord. Moto verrouillée et en vue.','En ville, panneau juste en face : traverse quand la rue est libre, sans faire le tour.','Autoroute, bretelle, voie rapide : arrive dans le sens du panneau et arrête-toi sur le bord, de son côté. <b>Ne la traverse jamais à pied.</b>','Sur une voie rapide, fais la vue d’ensemble à un premier arrêt, puis avance la moto jusqu’au panneau.','Ailleurs, recule sur le trottoir, jamais sur la route. Pas de place : prends la photo de plus près.']
-const CONSIGNES=[...SECU,'Touche « Y aller » : Google Maps reçoit neuf arrêts à la fois, dans l’ordre. Garde cet ordre.','Ouvre SensQuest seulement une fois devant le panneau.','Recule pour la vue d’ensemble, puis reviens prendre l’affiche de près.','Prends la position GPS debout devant le panneau, jamais depuis l’endroit où tu as reculé.','Colle le code dans « Observations libres », la dernière question.','Relevé envoyé : touche « Relevé fait ». Panneau entièrement vide : touche « Vide, je continue », sans questionnaire ni photo.','En ville, si tu peux te garer sans danger, relève aussi l’abribus ou le petit panneau qui n’a ni numéro ni point gris : touche « Nouveau panneau ».','Pas de réseau, un appel, le téléphone éteint : ton avancement reste enregistré. Rouvre la page, elle reprend où tu étais.','Arrête toujours la moto avant de toucher le téléphone.']
+const CONSIGNES=[...SECU,'Touche « Y aller » : Google Maps reçoit neuf arrêts à la fois, dans l’ordre. Garde cet ordre.','Ouvre SensQuest seulement une fois devant le panneau.','Recule pour la vue d’ensemble, puis reviens prendre l’affiche de près.','Après l’affiche, avance encore un peu et prends la position GPS, le plus près possible du panneau. Tu peux rester sur ta moto. Jamais depuis l’endroit où tu as reculé.','Colle le code dans « Observations libres », la dernière question.','Relevé envoyé : touche « Relevé fait ». Panneau entièrement vide : touche « Vide, je continue », sans questionnaire ni photo.','En ville, si tu peux te garer sans danger, relève aussi l’abribus ou le petit panneau qui n’a ni numéro ni point gris : touche « Nouveau panneau ».','Pas de réseau, un appel, le téléphone éteint : ton avancement reste enregistré. Rouvre la page, elle reprend où tu étais.','Arrête toujours la moto avant de toucher le téléphone.']
 const fermer=()=>{$('#liste').hidden=true;$('#menu').setAttribute('aria-expanded','false')}
 let ou,suivi
 function distance(){const x=$('#loin');if(x&&ou)x.textContent=`. Tu es à ${metres(carte.distance(ou,[P[vu].la,P[vu].lo]))}.`}
